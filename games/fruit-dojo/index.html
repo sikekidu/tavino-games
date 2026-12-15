@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Slice Master: Fruit Dojo</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#171310;font-family:Georgia,'Times New Roman',serif;color:#2b2118}
+#wrap{position:relative;width:100%;height:100%;max-width:1100px;margin:0 auto;background:#f3e9d2}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;gap:6px;padding:6px 8px;pointer-events:none;z-index:5}
+.pill{background:rgba(255,250,235,.92);border:2px solid #2b2118;border-radius:999px;padding:5px 10px;font-weight:bold;font-size:15px;white-space:nowrap;box-shadow:2px 2px 0 rgba(43,33,24,.35)}
+#goalPill{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
+button{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:bold;border:2px solid #2b2118;border-radius:999px;background:#fff8e7;color:#2b2118;padding:7px 13px;font-size:15px;box-shadow:2px 2px 0 rgba(43,33,24,.4)}
+button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(43,33,24,.4)}
+.iconBtn{width:40px;height:40px;padding:0;flex:none;font-size:17px}
+.overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center;background:rgba(243,233,210,.88)}
+.hidden{display:none!important}
+h1{font-size:clamp(34px,8vw,64px);letter-spacing:1px;color:#1d1712;line-height:1.02}
+h1 .red{color:#c1272d}
+.sub{font-size:clamp(14px,3.4vw,19px);font-style:italic;color:#5a4632;max-width:520px}
+.bigBtn{background:#c1272d;color:#fff8e7;font-size:20px;padding:13px 34px;min-width:230px}
+.altBtn{min-width:230px;font-size:17px;padding:11px 24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.card{background:#fff8e7;border:2px solid #2b2118;border-radius:14px;padding:14px 18px;box-shadow:4px 4px 0 rgba(43,33,24,.3);max-width:540px;width:100%}
+.bladeGrid{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.blade{width:76px;padding:9px 4px;border-radius:12px;font-size:13px}
+.blade.sel{background:#2b2118;color:#fff8e7}
+.blade.lock{opacity:.45}
+#toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:8;background:#2b2118;color:#fff8e7;border-radius:999px;padding:8px 18px;font-weight:bold;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94%}
+@media(max-width:560px){.pill{font-size:13px;padding:4px 8px}.iconBtn{width:36px;height:36px}h1{font-size:38px}.bigBtn,.altBtn{min-width:205px}}
+@media(max-width:380px){.pill{font-size:12px;padding:4px 6px}#hud{gap:4px;padding:5px 4px}}
+</style></head><body>
+<div id="wrap">
+<canvas id="cv"></canvas>
+<div id="hud">
+ <div class="pill" id="scorePill">Score 0</div>
+ <div class="pill" id="goalPill">Slice Master: Fruit Dojo</div>
+ <div class="pill" id="heartPill">♥♥♥</div>
+ <button class="iconBtn" id="musicBtn" title="Music">♫</button>
+ <button class="iconBtn" id="soundBtn" title="Sound">♪</button>
+ <button class="iconBtn" id="pauseBtn" title="Pause">❚❚</button>
+</div>
+<div id="toast"></div>
+
+<div class="overlay" id="menuOv">
+ <h1>SLICE MASTER<br><span class="red">FRUIT DOJO</span></h1>
+ <div class="sub">Swipe your blade through flying fruit. Chain combos, dodge the bombs, master the dojo.</div>
+ <button class="bigBtn" id="playBtn">▶ Level <span id="lvNum">1</span></button>
+ <button class="altBtn" id="zenBtn">☯ Zen Endless</button>
+ <button class="altBtn" id="dailyBtn">📅 Daily Challenge</button>
+ <button class="altBtn" id="bladeBtn">⚔ Blade Skins</button>
+ <div class="sub" id="menuStats"></div>
+</div>
+
+<div class="overlay hidden" id="bladeOv">
+ <h1 style="font-size:40px">BLADE <span class="red">SKINS</span></h1>
+ <div class="sub">Unlock blades by slicing fruit. Equipped blade changes your swipe trail.</div>
+ <div class="card"><div class="bladeGrid" id="bladeGrid"></div></div>
+ <button class="bigBtn" id="bladeBack">Back</button>
+</div>
+
+<div class="overlay hidden" id="pauseOv">
+ <h1 style="font-size:42px">PAUSED</h1>
+ <button class="bigBtn" id="resumeBtn">▶ Resume</button>
+ <button class="altBtn" id="restartBtn">↻ Restart</button>
+ <button class="altBtn" id="quitBtn">⌂ Dojo Menu</button>
+</div>
+
+<div class="overlay hidden" id="overOv">
+ <h1 id="overTitle" style="font-size:44px">LEVEL CLEAR!</h1>
+ <div class="card" id="overStats"></div>
+ <button class="bigBtn" id="nextBtn">Next ▶</button>
+ <button class="altBtn hidden" id="reviveBtn">♥ Revive (Ad)</button>
+ <button class="altBtn" id="againBtn">↻ Play Again</button>
+ <button class="altBtn" id="overMenuBtn">⌂ Dojo Menu</button>
+</div>
+</div>
+<script>
+'use strict';
+/* ===== CrazyGames SDK (isolated, swappable per portal) ===== */
+const CG={sdk:null,ready:false,lastAd:0,
+ init(){try{const s=window.CrazyGames&&window.CrazyGames.SDK;if(!s)return;
+  Promise.resolve(s.init()).then(()=>{this.sdk=s;this.ready=true;
+   try{s.game.loadingStop()}catch(e){} this.loadCloud();}).catch(()=>{});
+ }catch(e){}},
+ gameplay(v){try{if(this.ready)this.sdk.game[v?'gameplayStart':'gameplayStop']()}catch(e){}},
+ midgame(done){const now=Date.now();if(!this.ready||now-this.lastAd<45000){done&&done();return}
+  this.lastAd=now;AudioSys.duck(true);
+  try{this.sdk.ad.requestAd('midgame',{adFinished:()=>{AudioSys.duck(false);done&&done()},
+   adError:()=>{AudioSys.duck(false);done&&done()},
+   adStarted:()=>{}})}catch(e){AudioSys.duck(false);done&&done()}},
+ rewarded(done){if(!this.ready){done(true);return}AudioSys.duck(true);
+  try{this.sdk.ad.requestAd('rewarded',{adFinished:()=>{AudioSys.duck(false);done(true)},
+   adError:()=>{AudioSys.duck(false);done(false)},adStarted:()=>{}})}
+  catch(e){AudioSys.duck(false);done(true)}},
+ saveCloud(){try{if(this.ready)this.sdk.data.setItem('fruitDojoSaveV1',JSON.stringify(Save.data))}catch(e){}},
+ loadCloud(){try{if(!this.ready)return;const v=this.sdk.data.getItem('fruitDojoSaveV1');
+  if(v){const d=JSON.parse(v);if(d&&(d.totalSliced||0)>(Save.data.totalSliced||0)){Save.data=Object.assign(Save.defaults(),d);UI.menu()}}}catch(e){}}
+};
+/* ===== Save ===== */
+const Save={key:'fruitDojoSaveV1',data:null,
+ defaults(){return{level:1,best:0,zenBest:0,totalSliced:0,coins:0,blade:0,dailyDay:'',dailyStreak:0,music:true,sound:true}},
+ load(){this.data=this.defaults();try{const v=localStorage.getItem(this.key);
+  if(v)this.data=Object.assign(this.defaults(),JSON.parse(v))}catch(e){}},
+ store(){try{localStorage.setItem(this.key,JSON.stringify(this.data))}catch(e){}CG.saveCloud()}
+};
+Save.load();
+/* ===== Pure logic (tested) ===== */
+const FRUITS=[
+ {id:'melon',name:'Watermelon',skin:'#2e7d32',flesh:'#e63946',r:44,pts:10},
+ {id:'orange',name:'Orange',skin:'#f08c00',flesh:'#ffb703',r:34,pts:10},
+ {id:'apple',name:'Apple',skin:'#c1272d',flesh:'#fff3d6',r:32,pts:10},
+ {id:'lemon',name:'Lemon',skin:'#e9c46a',flesh:'#fff8b5',r:29,pts:15},
+ {id:'kiwi',name:'Kiwi',skin:'#6a994e',flesh:'#b7e4a8',r:27,pts:15},
+ {id:'peach',name:'Peach',skin:'#f4a261',flesh:'#ffe5d9',r:31,pts:15},
+ {id:'plum',name:'Plum',skin:'#5e2b97',flesh:'#c77dff',r:27,pts:20},
+ {id:'gold',name:'Golden Peach',skin:'#d4a017',flesh:'#ffe66d',r:30,pts:50}];
+const BLADES=[
+ {name:'Ink',color:'#2b2118',need:0},{name:'Crimson',color:'#c1272d',need:100},
+ {name:'Sakura',color:'#ef7aa0',need:300},{name:'Jade',color:'#2a9d6e',need:700},
+ {name:'Gold',color:'#d4a017',need:1500},{name:'Dragon',color:'#7b2cbf',need:3000}];
+function levelGoal(lv){return{score:250+(lv-1)*180,fruit:18+(lv-1)*4,
+ bombRate:Math.min(.16,.05+lv*.008),spawnMs:Math.max(620,1150-lv*45),
+ burst:Math.min(5,2+Math.floor(lv/2))}}
+function mulberry(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;
+ let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+ return((t^t>>>14)>>>0)/4294967296}}
+function dateSeed(d){return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+function pickSpawn(rng,lv,zen){const g=levelGoal(lv);
+ if(rng()<g.bombRate)return'bomb';
+ if(rng()<.03)return'gold';
+ const pool=FRUITS.slice(0,7);return pool[Math.floor(rng()*pool.length)].id}
+function segCircle(x1,y1,x2,y2,cx,cy,r){const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy||1;
+ let t=((cx-x1)*dx+(cy-y1)*dy)/L;t=Math.max(0,Math.min(1,t));
+ const px=x1+t*dx,py=y1+t*dy;return Math.hypot(cx-px,cy-py)<=r}
+function comboBonus(n){return n>=3?(n-2)*10:0}
+const Logic={FRUITS,BLADES,levelGoal,mulberry,dateSeed,pickSpawn,segCircle,comboBonus};
+if(typeof module!=='undefined'&&module.exports)module.exports=Logic;
+</script>
+<script>
+/* ===== Audio: procedural koto-ish plucks + slice whoosh ===== */
+const AudioSys={ctx:null,master:null,musicGain:null,ducked:false,step:0,nextNote:0,
+ ensure(){if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return}
+  try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination);
+  this.musicGain=this.ctx.createGain();this.musicGain.gain.value=.32;this.musicGain.connect(this.master);
+  this.nextNote=this.ctx.currentTime+.1;}catch(e){}},
+ duck(v){this.ducked=v;if(this.musicGain)this.musicGain.gain.value=v?0:.32},
+ tone(f,t,dur,type,vol,dest){if(!this.ctx)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest||this.master);
+  o.start(t);o.stop(t+dur+.02)},
+ pluck(f,vol){if(!this.ctx||!Save.data.sound)return;const t=this.ctx.currentTime;
+  this.tone(f,t,.5,'triangle',vol||.16);this.tone(f*2,t,.25,'sine',(vol||.16)*.4)},
+ whoosh(){if(!this.ctx||!Save.data.sound)return;const t=this.ctx.currentTime;
+  const len=this.ctx.sampleRate*.12,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),
+  d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=this.ctx.createBufferSource();src.buffer=buf;
+  const f=this.ctx.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;
+  f.frequency.setValueAtTime(600,t);f.frequency.exponentialRampToValueAtTime(2600,t+.1);
+  const g=this.ctx.createGain();g.gain.value=.14;src.connect(f);f.connect(g);g.connect(this.master);src.start()},
+ boom(){if(!this.ctx||!Save.data.sound)return;const t=this.ctx.currentTime;
+  this.tone(90,t,.5,'sine',.35);this.tone(55,t,.7,'triangle',.3)},
+ tick(){ /* koto pentatonic loop, scheduled from rAF */
+  if(!this.ctx||!Save.data.music||this.ducked||document.hidden)return;
+  const scale=[293.66,349.23,392,440,523.25,587.33,698.46,783.99];
+  const pat=[0,-1,2,-1,4,3,-1,2, 0,-1,5,-1,4,2,1,-1, 0,-1,2,-1,4,-1,6,5, 4,3,2,1,0,-1,-1,-1];
+  while(this.nextNote<this.ctx.currentTime+.25){
+   const n=pat[this.step%pat.length];
+   if(n>=0){const t=this.nextNote;
+    this.tone(scale[n],t,.9,'triangle',.13,this.musicGain);
+    this.tone(scale[n]*2,t,.4,'sine',.045,this.musicGain);}
+   if(this.step%16===0)this.tone(146.83,this.nextNote,2.2,'sine',.09,this.musicGain);
+   this.step++;this.nextNote+=.42;}
+  if(this.nextNote<this.ctx.currentTime)this.nextNote=this.ctx.currentTime+.1;}
+};
+/* ===== Game ===== */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=800,H=600,DPR=1,effW=800,offX=0;
+function resize(){const r=cv.parentElement.getBoundingClientRect();
+ DPR=Math.min(2,window.devicePixelRatio||1);
+ /* crop-safe: if iframe much wider than device, layout to device width centered */
+ effW=r.width;
+ if('ontouchstart'in window&&window.innerWidth>0&&r.width>window.innerWidth*1.25)
+  effW=Math.max(320,window.innerWidth);
+ offX=(r.width-effW)/2;W=effW;H=r.height;
+ cv.width=r.width*DPR;cv.height=r.height*DPR;}
+window.addEventListener('resize',resize);resize();
+
+const G={state:'menu',mode:'level',level:1,score:0,sliced:0,hearts:3,combo:0,
+ comboT:0,bestCombo:0,time:0,spawnT:0,rng:Math.random,revived:false,
+ items:[],halves:[],parts:[],splats:[],floats:[],trail:[],shake:0,flash:0,
+ goal:{score:250,fruit:18},daily:false};
+function fruitById(id){return FRUITS.find(f=>f.id===id)}
+function spawn(){const g=G.goal;const n=1+Math.floor(G.rng()*g.burst);
+ for(let i=0;i<n;i++){const kind=pickSpawn(G.rng,G.level,G.mode==='zen');
+  const x=W*(.12+G.rng()*.76),vx=(W/2-x)*(.25+G.rng()*.5)/ (H/700+.4),
+  vy=-(H*(1.05+G.rng()*.35));
+  if(kind==='bomb')G.items.push({kind,x,y:H+50,vx,vy,r:30,rot:0,vr:(G.rng()-.5)*3,sliced:false});
+  else{const f=fruitById(kind);const sc=Math.min(1,W/640+.25);
+   G.items.push({kind,x,y:H+50,vx,vy,r:f.r*sc,rot:G.rng()*6.28,vr:(G.rng()-.5)*4,sliced:false});}}}
+function startGame(mode){AudioSys.ensure();G.mode=mode;G.daily=(mode==='daily');
+ G.level=mode==='level'?Save.data.level:Math.max(1,Math.min(12,Save.data.level));
+ G.goal=mode==='daily'?{score:600,fruit:35,bombRate:.08,spawnMs:850,burst:4}
+   :mode==='zen'?{score:0,fruit:0,bombRate:.07,spawnMs:900,burst:4}
+   :levelGoal(G.level);
+ G.rng=G.daily?mulberry(dateSeed(new Date())):Math.random;
+ G.score=0;G.sliced=0;G.hearts=3;G.combo=0;G.bestCombo=0;G.time=0;G.spawnT=300;
+ G.revived=false;G.items=[];G.halves=[];G.parts=[];G.floats=[];G.trail=[];
+ G.state='play';UI.hideAll();UI.hud();CG.gameplay(true);
+ UI.toast(mode==='zen'?'Zen: slice freely, bombs break combo':
+  mode==='daily'?'Daily: reach 600 pts!':'Goal: '+G.goal.score+' pts');}
+function endGame(win){G.state='over';CG.gameplay(false);
+ const s=Save.data;s.totalSliced+=G.sliced;s.coins+=Math.floor(G.score/25);
+ if(G.mode==='zen')s.zenBest=Math.max(s.zenBest,G.score);
+ else s.best=Math.max(s.best,G.score);
+ let extra='';
+ if(win&&G.mode==='level'){s.level=Math.max(s.level,G.level+1);extra='Level '+(G.level+1)+' unlocked!'}
+ if(win&&G.daily){const today=new Date().toDateString();
+  if(s.dailyDay!==today){const y=new Date(Date.now()-864e5).toDateString();
+   s.dailyStreak=(s.dailyDay===y)?s.dailyStreak+1:1;s.dailyDay=today;s.coins+=50;
+   extra='Daily complete! Streak '+s.dailyStreak+' 🔥 +50 coins'}}
+ Save.store();
+ document.getElementById('overTitle').innerHTML=win?'LEVEL <span style="color:#c1272d">CLEAR!</span>':'GAME OVER';
+ document.getElementById('overStats').innerHTML=
+  '<b>Score '+G.score+'</b> · Fruit sliced '+G.sliced+'<br>Best combo ×'+G.bestCombo+
+  '<br>Coins +'+Math.floor(G.score/25)+(extra?'<br><b>'+extra+'</b>':'');
+ document.getElementById('nextBtn').classList.toggle('hidden',!(win&&G.mode==='level'));
+ document.getElementById('reviveBtn').classList.toggle('hidden',win||G.revived||G.mode==='zen');
+ UI.show('overOv');UI.menu();}
+function sliceItem(it,px,py){it.sliced=true;
+ if(it.kind==='bomb'){G.combo=0;G.shake=14;G.flash=.5;AudioSys.boom();
+  burst(it.x,it.y,'#333',26);burst(it.x,it.y,'#e76f51',18);
+  if(G.mode!=='zen'){G.hearts--;UI.toast('💣 Bomb! -1 ♥');if(G.hearts<=0){UI.hud();endGame(false);return}}
+  else{G.score=Math.max(0,G.score-50);UI.toast('💣 Combo broken! -50')}
+  UI.hud();return}
+ const f=fruitById(it.kind);G.sliced++;G.combo++;G.comboT=900;
+ G.bestCombo=Math.max(G.bestCombo,G.combo);
+ const crit=Math.hypot(px-it.x,py-it.y)<it.r*.35;
+ let pts=f.pts+(crit?25:0);G.score+=pts;
+ const cb=comboBonus(G.combo);if(cb&&G.combo>=3){/* awarded on combo end */}
+ addFloat(it.x,it.y-it.r,(crit?'CRITICAL +':'+')+pts,crit?'#c1272d':'#2b2118');
+ if(G.combo>=3)addFloat(it.x,it.y-it.r-26,'Combo ×'+G.combo,'#c1272d');
+ AudioSys.pluck(440*Math.pow(1.059,Math.min(12,G.combo)),.15);
+ burst(it.x,it.y,f.flesh,14);splat(it.x,it.y,f.flesh);
+ /* two halves fly apart */
+ const a=Math.atan2(it.vy,it.vx)+Math.PI/2;
+ for(const sgn of[-1,1])G.halves.push({x:it.x,y:it.y,
+  vx:it.vx+Math.cos(a)*130*sgn,vy:it.vy*.4-60,r:it.r,f,sgn,rot:it.rot,vr:sgn*5,life:1});
+ UI.hud();
+ if(G.mode!=='zen'&&G.score>=G.goal.score&&G.sliced>=Math.min(G.goal.fruit,10))endGame(true);}
+function burst(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=60+Math.random()*260;
+ G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,life:.6+Math.random()*.5,color,r:2+Math.random()*4})}}
+function splat(x,y,color){G.splats.push({x,y,color,r:18+Math.random()*30,a:.35});
+ if(G.splats.length>14)G.splats.shift()}
+function addFloat(x,y,text,color){G.floats.push({x,y,text,color,life:1})}
+function update(dt){if(G.state!=='play')return;G.time+=dt;
+ G.spawnT-=dt;if(G.spawnT<=0){spawn();G.spawnT=G.goal.spawnMs*(0.75+G.rng()*.5)}
+ if(G.comboT>0){G.comboT-=dt;if(G.comboT<=0&&G.combo>0){
+  const cb=comboBonus(G.combo);if(cb){G.score+=cb;addFloat(W/2,H*.3,'Combo bonus +'+cb,'#c1272d');UI.hud()}
+  G.combo=0}}
+ const grav=H*1.55;
+ for(const it of G.items){it.vy+=grav*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vr*dt;
+  if(it.y>H+90&&it.vy>0&&!it.sliced){it.dead=true;
+   if(it.kind!=='bomb'&&G.mode!=='zen'){G.hearts--;G.combo=0;UI.toast('Missed! -1 ♥');UI.hud();
+    if(G.hearts<=0){endGame(false);return}}}}
+ G.items=G.items.filter(i=>!i.dead&&!i.sliced);
+ for(const h of G.halves){h.vy+=grav*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.rot+=h.vr*dt;h.life-=dt*.8}
+ G.halves=G.halves.filter(h=>h.life>0&&h.y<H+90);
+ for(const p of G.parts){p.vy+=grav*.6*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}
+ G.parts=G.parts.filter(p=>p.life>0);
+ for(const f of G.floats){f.y-=46*dt;f.life-=dt*.9}
+ G.floats=G.floats.filter(f=>f.life>0);
+ for(const s of G.splats)s.a-=dt*.05;
+ G.splats=G.splats.filter(s=>s.a>0);
+ const now=performance.now();
+ G.trail=G.trail.filter(t=>now-t.t<130);
+ G.shake=Math.max(0,G.shake-dt*40);G.flash=Math.max(0,G.flash-dt*2);}
+/* ===== Drawing: washi dojo ===== */
+function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);
+ const fullW=cv.width/DPR;ctx.fillStyle='#e8dcc0';ctx.fillRect(0,0,fullW,H);
+ ctx.translate(offX,0);
+ if(G.shake>0)ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
+ /* washi paper + ink mountains + red sun */
+ const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#f7efdb');grd.addColorStop(1,'#ecd9b8');
+ ctx.fillStyle=grd;ctx.fillRect(-offX,0,W+offX*2,H);
+ ctx.fillStyle='#c1272d';ctx.beginPath();ctx.arc(W*.78,H*.24,Math.min(W,H)*.13,0,6.29);ctx.fill();
+ ctx.strokeStyle='rgba(43,33,24,.55)';ctx.lineWidth=3;ctx.lineCap='round';
+ for(const[base,amp,seed]of[[.72,60,1],[.84,44,7]]){ctx.beginPath();
+  for(let x=0;x<=W;x+=14){const y=H*base-Math.abs(Math.sin(x*.006+seed))*amp-Math.sin(x*.02+seed)*8;
+   x===0?ctx.moveTo(x,y):ctx.lineTo(x,y)}ctx.stroke()}
+ /* dojo floor planks */
+ ctx.fillStyle='#8a6844';ctx.fillRect(-offX,H*.9,W+offX*2,H*.1);
+ ctx.strokeStyle='rgba(43,33,24,.5)';ctx.lineWidth=2;
+ for(let x=0;x<W;x+=64){ctx.beginPath();ctx.moveTo(x,H*.9);ctx.lineTo(x-18,H);ctx.stroke()}
+ ctx.beginPath();ctx.moveTo(-offX,H*.9);ctx.lineTo(W+offX,H*.9);ctx.stroke();
+ /* torii silhouette */
+ ctx.fillStyle='rgba(43,33,24,.85)';
+ const tx=W*.1,ty=H*.9,ts=Math.min(W,H)/520;
+ ctx.fillRect(tx-70*ts,ty-190*ts,140*ts,13*ts);ctx.fillRect(tx-54*ts,ty-158*ts,108*ts,10*ts);
+ ctx.fillRect(tx-48*ts,ty-190*ts,13*ts,190*ts);ctx.fillRect(tx+35*ts,ty-190*ts,13*ts,190*ts);
+ /* splats */
+ for(const s of G.splats){ctx.globalAlpha=Math.max(0,s.a);ctx.fillStyle=s.color;
+  ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill()}
+ ctx.globalAlpha=1;
+ for(const h of G.halves)drawHalf(h);
+ for(const it of G.items)it.kind==='bomb'?drawBomb(it):drawFruit(it);
+ for(const p of G.parts){ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill()}
+ ctx.globalAlpha=1;
+ /* blade trail */
+ if(G.trail.length>1){const blade=BLADES[Save.data.blade]||BLADES[0];
+  for(let i=1;i<G.trail.length;i++){const t=G.trail[i],p=G.trail[i-1];
+   ctx.strokeStyle=blade.color;ctx.globalAlpha=i/G.trail.length*.9;
+   ctx.lineWidth=2+7*i/G.trail.length;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(t.x,t.y);ctx.stroke()}
+  ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2;
+  ctx.beginPath();G.trail.forEach((t,i)=>i?ctx.lineTo(t.x,t.y):ctx.moveTo(t.x,t.y));ctx.stroke()}
+ ctx.textAlign='center';ctx.font='bold 21px Georgia,serif';
+ for(const f of G.floats){ctx.globalAlpha=Math.min(1,f.life*1.6);ctx.fillStyle=f.color;
+  ctx.fillText(f.text,f.x,f.y)}
+ ctx.globalAlpha=1;
+ if(G.flash>0){ctx.fillStyle='rgba(193,39,45,'+(G.flash*.55)+')';ctx.fillRect(-offX,0,W+offX*2,H)}}
+function drawFruit(it){const f=fruitById(it.kind);ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+ ctx.fillStyle=f.skin;ctx.beginPath();ctx.arc(0,0,it.r,0,6.29);ctx.fill();
+ ctx.strokeStyle='rgba(43,33,24,.65)';ctx.lineWidth=2.5;ctx.stroke();
+ if(it.kind==='melon'){ctx.strokeStyle='rgba(20,60,25,.7)';ctx.lineWidth=4;
+  for(const o of[-.55,0,.55]){ctx.beginPath();ctx.ellipse(o*it.r,0,it.r*.34,it.r*.92,0,0,6.29);ctx.stroke()}}
+ if(it.kind==='lemon'||it.kind==='orange'){ctx.fillStyle='rgba(255,255,255,.35)';
+  for(let i=0;i<7;i++){ctx.beginPath();ctx.arc(Math.cos(i*2.4)*it.r*.55,Math.sin(i*2.4)*it.r*.55,2.4,0,6.29);ctx.fill()}}
+ ctx.strokeStyle='#4a3520';ctx.lineWidth=3;ctx.beginPath();
+ ctx.moveTo(0,-it.r);ctx.quadraticCurveTo(4,-it.r-9,10,-it.r-12);ctx.stroke();
+ ctx.fillStyle='#3e8914';ctx.beginPath();ctx.ellipse(13,-it.r-8,10,5,-.5,0,6.29);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();
+ ctx.ellipse(-it.r*.35,-it.r*.4,it.r*.28,it.r*.16,-.6,0,6.29);ctx.fill();
+ if(it.kind==='gold'){ctx.fillStyle='#fff3b0';ctx.font='bold '+(it.r*.8)+'px Georgia';
+  ctx.textAlign='center';ctx.fillText('★',0,it.r*.3)}
+ ctx.restore()}
+function drawHalf(h){ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.rot);ctx.globalAlpha=Math.min(1,h.life*1.5);
+ ctx.fillStyle=h.f.skin;ctx.beginPath();ctx.arc(0,0,h.r,h.sgn>0?-1.57:1.57,h.sgn>0?1.57:4.71);ctx.closePath();ctx.fill();
+ ctx.fillStyle=h.f.flesh;ctx.beginPath();ctx.ellipse(0,0,h.r*.16,h.r*.94,0,0,6.29);ctx.fill();
+ ctx.fillStyle='rgba(43,33,24,.7)';
+ for(const o of[-.5,0,.5]){ctx.beginPath();ctx.ellipse(0,o*h.r,2.6,4,0,0,6.29);ctx.fill()}
+ ctx.restore();ctx.globalAlpha=1}
+function drawBomb(it){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+ ctx.fillStyle='#26221f';ctx.beginPath();ctx.arc(0,0,it.r,0,6.29);ctx.fill();
+ ctx.strokeStyle='#000';ctx.lineWidth=2.5;ctx.stroke();
+ ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();
+ ctx.ellipse(-it.r*.35,-it.r*.4,it.r*.3,it.r*.17,-.6,0,6.29);ctx.fill();
+ ctx.fillStyle='#8a6844';ctx.fillRect(-6,-it.r-9,12,10);
+ ctx.strokeStyle='#c1272d';ctx.lineWidth=3;ctx.beginPath();
+ ctx.moveTo(0,-it.r-9);ctx.quadraticCurveTo(10,-it.r-22,18,-it.r-16);ctx.stroke();
+ ctx.fillStyle='#ffb703';ctx.beginPath();ctx.arc(19,-it.r-15,4+Math.random()*3,0,6.29);ctx.fill();
+ ctx.fillStyle='#fff8e7';ctx.font='bold '+(it.r*.85)+'px Georgia';ctx.textAlign='center';
+ ctx.fillText('✕',0,it.r*.32);ctx.restore()}
+/* ===== Input: swipe slicing ===== */
+let pointer=null,lastWhoosh=0;
+function pos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left-offX,y:e.clientY-r.top}}
+cv.addEventListener('pointerdown',e=>{AudioSys.ensure();pointer=pos(e);
+ G.trail.push({x:pointer.x,y:pointer.y,t:performance.now()})});
+cv.addEventListener('pointermove',e=>{if(!pointer||G.state!=='play')return;
+ const p=pos(e),now=performance.now();
+ G.trail.push({x:p.x,y:p.y,t:now});
+ const speed=Math.hypot(p.x-pointer.x,p.y-pointer.y);
+ if(speed>14&&now-lastWhoosh>160){AudioSys.whoosh();lastWhoosh=now}
+ if(speed>6){for(const it of[...G.items])
+  if(!it.sliced&&segCircle(pointer.x,pointer.y,p.x,p.y,it.x,it.y,it.r+4))
+   sliceItem(it,p.x,p.y)}
+ pointer=p});
+const endPointer=()=>{pointer=null};
+cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&G.state==='play')UI.pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play')UI.pause()});
+/* ===== UI ===== */
+const $=id=>document.getElementById(id);
+const UI={toastT:null,
+ hideAll(){for(const id of['menuOv','bladeOv','pauseOv','overOv'])$(id).classList.add('hidden')},
+ show(id){this.hideAll();$(id).classList.remove('hidden')},
+ toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;
+  clearTimeout(this.toastT);this.toastT=setTimeout(()=>t.style.opacity=0,1800)},
+ hud(){$('scorePill').textContent='Score '+G.score;
+  $('goalPill').textContent=G.state!=='play'?'Slice Master: Fruit Dojo':
+   G.mode==='zen'?'☯ Zen · Best '+Math.max(Save.data.zenBest,G.score):
+   (G.daily?'Daily':'Lv '+G.level)+' · '+G.score+'/'+G.goal.score+' pts · 🍉 '+G.sliced;
+  $('heartPill').textContent=G.mode==='zen'?'☯':'♥'.repeat(Math.max(0,G.hearts))+'♡'.repeat(Math.max(0,3-G.hearts));
+  $('musicBtn').style.opacity=Save.data.music?1:.4;
+  $('soundBtn').style.opacity=Save.data.sound?1:.4},
+ menu(){$('lvNum').textContent=Save.data.level;
+  $('menuStats').textContent='Best '+Save.data.best+' · Zen best '+Save.data.zenBest+
+   ' · Sliced '+Save.data.totalSliced+' · 🪙 '+Save.data.coins+
+   (Save.data.dailyStreak?' · Daily streak '+Save.data.dailyStreak+' 🔥':'');
+  this.hud()},
+ pause(){if(G.state!=='play')return;G.state='pause';CG.gameplay(false);this.show('pauseOv')},
+ blades(){const grid=$('bladeGrid');grid.innerHTML='';
+  BLADES.forEach((b,i)=>{const btn=document.createElement('button');
+   const unlocked=Save.data.totalSliced>=b.need;
+   btn.className='blade'+(Save.data.blade===i?' sel':'')+(unlocked?'':' lock');
+   btn.innerHTML='<span style="color:'+b.color+';font-size:22px">⚔</span><br>'+b.name+
+    (unlocked?'':'<br>🔒 '+b.need);
+   btn.onclick=()=>{AudioSys.ensure();
+    if(unlocked){Save.data.blade=i;Save.store();this.blades();this.toast(b.name+' blade equipped')}
+    else this.toast('Slice '+b.need+' fruit to unlock ('+Save.data.totalSliced+' so far)')};
+   grid.appendChild(btn)});this.show('bladeOv')}};
+$('playBtn').onclick=()=>startGame('level');
+$('zenBtn').onclick=()=>startGame('zen');
+$('dailyBtn').onclick=()=>startGame('daily');
+$('bladeBtn').onclick=()=>{AudioSys.ensure();UI.blades()};
+$('bladeBack').onclick=()=>{UI.show('menuOv');UI.menu()};
+$('pauseBtn').onclick=()=>{AudioSys.ensure();if(G.state==='play')UI.pause()};
+$('resumeBtn').onclick=()=>{G.state='play';UI.hideAll();CG.gameplay(true)};
+$('restartBtn').onclick=()=>CG.midgame(()=>startGame(G.mode));
+$('quitBtn').onclick=()=>{G.state='menu';G.items=[];UI.show('menuOv');UI.menu()};
+$('againBtn').onclick=()=>CG.midgame(()=>startGame(G.mode));
+$('nextBtn').onclick=()=>CG.midgame(()=>startGame('level'));
+$('overMenuBtn').onclick=()=>{G.state='menu';G.items=[];UI.show('menuOv');UI.menu()};
+$('reviveBtn').onclick=()=>CG.rewarded(ok=>{if(!ok){UI.toast('Ad unavailable');return}
+ G.revived=true;G.hearts=2;G.items=G.items.filter(i=>i.kind!=='bomb');
+ G.state='play';G.spawnT=900;UI.hideAll();UI.hud();CG.gameplay(true);UI.toast('♥ Revived!')});
+$('musicBtn').onclick=()=>{AudioSys.ensure();Save.data.music=!Save.data.music;Save.store();UI.hud()};
+$('soundBtn').onclick=()=>{AudioSys.ensure();Save.data.sound=!Save.data.sound;Save.store();UI.hud()};
+/* ===== Loop ===== */
+let lastT=performance.now();
+function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+ update(dt);draw();AudioSys.tick();requestAnimationFrame(frame)}
+UI.menu();CG.init();requestAnimationFrame(frame);
+
+</script>
+</body></html>

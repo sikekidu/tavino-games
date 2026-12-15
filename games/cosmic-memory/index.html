@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cosmic Memory: Star Pairs</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0620;font-family:Verdana,Geneva,sans-serif;color:#f2eaff}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+#app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;padding:8px}
+#hud{width:min(960px,100%);display:flex;gap:6px;align-items:center}
+.pill{background:rgba(38,16,84,.78);border:2px solid #7b5cff;border-radius:999px;padding:7px 12px;font-weight:bold;font-size:14px;white-space:nowrap;box-shadow:0 0 14px rgba(139,92,246,.45)}
+#goal{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:bold}
+.icon{width:42px;height:42px;flex:none;background:rgba(38,16,84,.85);border:2px solid #7b5cff;color:#fff;font-size:18px}
+#boardWrap{flex:1;width:min(960px,100%);display:flex;align-items:center;justify-content:center;min-height:0;padding:10px 0}
+#board{display:grid;gap:8px;width:min(92vw,640px)}
+.card{aspect-ratio:3/4;perspective:600px;background:none;padding:0}
+.inner{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.card.up .inner,.card.matched .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid}
+.back{background:radial-gradient(circle at 50% 35%,#5b3df0,#241056 70%);border-color:#9d7bff;color:#ffe98a;font-size:clamp(18px,5vw,34px);box-shadow:inset 0 0 18px #0008,0 4px 10px #0008}
+.front{background:linear-gradient(160deg,#2a1660,#150a38);transform:rotateY(180deg)}
+.front .glyph{font-size:clamp(24px,7vw,52px);line-height:1;text-shadow:0 0 16px currentColor}
+.front .name{font-size:clamp(8px,2vw,12px);margin-top:5px;color:#d9ccff;letter-spacing:.5px}
+.card.matched .front{border-color:#ffe98a;box-shadow:0 0 18px #ffd94d99}
+.card.matched{animation:pop .4s}
+@keyframes pop{40%{transform:scale(1.08)}}
+#bar{width:min(960px,100%);display:flex;gap:8px}
+.act{flex:1;padding:13px 6px;font-size:15px;background:linear-gradient(#8b5cf6,#5b21b6);color:#fff;border:2px solid #c4b5fd;box-shadow:0 4px 0 #2e1065}
+.act:active{transform:translateY(2px)}
+.overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(5,2,20,.55);padding:14px}
+.panel{background:linear-gradient(165deg,#2a1660,#12082e);border:3px solid #8b5cf6;border-radius:24px;padding:22px;width:min(520px,94vw);max-height:92vh;overflow:auto;text-align:center;box-shadow:0 0 40px #7b5cff88}
+.panel h1{margin:0;font-size:clamp(30px,8vw,48px);color:#ffe98a;text-shadow:0 3px 0 #7c2d12,0 0 24px #f59e0b}
+.panel h2{color:#c4b5fd;margin:4px 0 12px;letter-spacing:3px;font-size:16px}
+.big{display:block;width:100%;padding:15px;margin:9px 0;font-size:19px;background:linear-gradient(#fbbf24,#f59e0b);color:#451a03;border:2px solid #fde68a;box-shadow:0 5px 0 #92400e}
+.alt{background:linear-gradient(#8b5cf6,#5b21b6);color:#fff;border-color:#c4b5fd;box-shadow:0 5px 0 #2e1065}
+.hidden{display:none!important}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9;background:#2a1660;border:2px solid #ffe98a;color:#ffe98a;padding:9px 18px;border-radius:999px;font-weight:bold;opacity:0;transition:.25s;pointer-events:none;max-width:92vw;text-align:center}
+#toast.show{opacity:1}
+.const{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff14;border:1px solid #7b5cff;border-radius:14px;padding:9px 12px;margin:7px 0;text-align:left}
+.const button{padding:8px 12px;background:#f59e0b;color:#451a03}
+.const button:disabled{background:#4c1d95;color:#c4b5fd}
+small{color:#c4b5fd;line-height:1.5}
+@media(max-width:430px){.pill{font-size:12px;padding:6px 8px}.icon{width:38px;height:38px}.act{font-size:13px;padding:11px 3px}#board{gap:6px}}
+</style></head><body>
+<canvas id="bg"></canvas>
+<div id="app">
+ <div id="hud"><div class="pill" id="lvl">Lv 1</div><div class="pill" id="goal">Match the star pairs!</div><div class="pill" id="gems">◆ 0</div>
+ <button class="icon" id="musicBtn" aria-label="Music">♫</button><button class="icon" id="sfxBtn" aria-label="Sound">♪</button><button class="icon" id="pauseBtn" aria-label="Pause">❚❚</button></div>
+ <div id="boardWrap"><div id="board"></div></div>
+ <div id="bar"><button class="act" id="peekBtn">👁 Peek</button><button class="act" id="restartBtn">↻ Restart</button><button class="act" id="skyBtn">✦ Constellations</button></div>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="menu"><div class="panel">
+ <h1>COSMIC MEMORY</h1><h2>✦ STAR PAIRS ✦</h2>
+ <p>Flip the cards and match every pair among the stars.<br><small>No lives, no timers — just your memory and the deep violet sky. Peek at the start, build combos, and unlock constellations.</small></p>
+ <button class="big" id="playBtn">▶ Play</button>
+ <button class="big alt" id="dailyBtn">☾ Daily Constellation</button>
+ <button class="big alt" id="menuSkyBtn">✦ My Constellations</button>
+ <small id="menuInfo"></small>
+</div></div>
+<div class="overlay hidden" id="win"><div class="panel">
+ <h1 id="winTitle">Level Clear!</h1><div id="stars" style="font-size:44px;color:#ffe98a"></div>
+ <p id="winInfo"></p>
+ <button class="big" id="nextBtn">Next Level ▶</button>
+ <button class="big alt" id="bonusBtn">🎁 +50 ◆ Bonus</button>
+ <button class="big alt" id="winMenuBtn">Menu</button>
+</div></div>
+<div class="overlay hidden" id="sky"><div class="panel">
+ <h1 style="font-size:32px">✦ Constellations</h1><p id="skyInfo"></p><div id="skyList"></div>
+ <button class="big alt" id="skyClose">Close</button>
+</div></div>
+<div class="overlay hidden" id="pause"><div class="panel"><h1 style="font-size:34px">Paused</h1>
+ <button class="big" id="resumeBtn">▶ Resume</button><button class="big alt" id="pauseMenuBtn">Menu</button></div></div>
+<script>
+'use strict';
+/* ===== CrazyGames SDK (isolated, swappable per portal) ===== */
+const CG={sdk:null,ready:false,playing:false,
+ init(){try{if(window.CrazyGames&&window.CrazyGames.SDK){this.sdk=window.CrazyGames.SDK;const p=this.sdk.init();if(p&&p.then)p.then(()=>{this.ready=this.sdk.environment!=='disabled';this.loadingStop();}).catch(()=>{});}}catch(e){}},
+ loadingStop(){try{if(this.ready)this.sdk.game.loadingStop();}catch(e){}},
+ gameplayStart(){if(this.playing)return;this.playing=true;try{if(this.ready)this.sdk.game.gameplayStart();}catch(e){}},
+ gameplayStop(){if(!this.playing)return;this.playing=false;try{if(this.ready)this.sdk.game.gameplayStop();}catch(e){}},
+ midgame(cb){let done=false;const fin=()=>{if(!done){done=true;cb&&cb();}};try{if(this.ready&&this.sdk.ad){AudioSys.duck(true);const r=this.sdk.ad.requestAd('midgame',{adStarted:()=>{},adFinished:()=>{AudioSys.duck(false);fin();},adError:()=>{AudioSys.duck(false);fin();}});if(r&&r.catch)r.catch(()=>{AudioSys.duck(false);fin();});setTimeout(()=>{AudioSys.duck(false);fin();},20000);return;}}catch(e){}fin();},
+ rewarded(cb){let done=false;const fin=ok=>{if(!done){done=true;cb(ok);}};try{if(this.ready&&this.sdk.ad){AudioSys.duck(true);const r=this.sdk.ad.requestAd('rewarded',{adStarted:()=>{},adFinished:()=>{AudioSys.duck(false);fin(true);},adError:()=>{AudioSys.duck(false);fin(false);}});if(r&&r.catch)r.catch(()=>{AudioSys.duck(false);fin(false);});setTimeout(()=>{AudioSys.duck(false);fin(false);},30000);return;}}catch(e){}fin(true);}, /* local fallback grants */
+ saveData(j){try{if(this.ready&&this.sdk.data)this.sdk.data.setItem('cosmicMemorySaveV1',j);}catch(e){}},
+ loadData(){try{if(this.ready&&this.sdk.data)return this.sdk.data.getItem('cosmicMemorySaveV1');}catch(e){}return null;}
+};
+/* ===== Data ===== */
+const SYMBOLS=[
+ ['★','Star','#ffe98a'],['☾','Moon','#e9d5ff'],['♄','Saturn','#fbbf24'],['☀','Sun','#fde68a'],
+ ['♆','Neptune','#67e8f9'],['☄','Comet','#f9a8d4'],['♇','Pluto','#c4b5fd'],['✿','Nebula','#f472b6'],
+ ['♃','Jupiter','#fdba74'],['♀','Venus','#fda4af'],['♂','Mars','#f87171'],['☿','Mercury','#a5b4fc'],
+ ['♅','Uranus','#6ee7b7'],['✦','Spark','#fef08a'],['☽','Crescent','#ddd6fe'],['⚹','Sextile','#93c5fd'],
+ ['♁','Earth','#86efac'],['☉','Sol','#fcd34d'],['✧','Twinkle','#fbcfe8'],['⚶','Vesta','#d8b4fe'],
+ ['♄','Rings','#fde68a'],['☊','Node','#a7f3d0'],['✵','Nova','#fca5a5'],['☋','Tail','#bfdbfe']];
+const CONSTELLATIONS=[['Lyra',0],['Cygnus',60],['Orion',120],['Cassiopeia',200],['Perseus',300],['Andromeda',450],['Pegasus',650],['Aquila',900],['Draco',1200],['Phoenix',1600],['Hercules',2200],['Celestial Crown',3000]];
+function levelSpec(lv){ // pairs & grid ramp
+ const pairs=Math.min(3+Math.floor((lv-1)*0.8),18);
+ const total=pairs*2; let cols=Math.ceil(Math.sqrt(total*1.25));
+ while(total%cols!==0)cols++;
+ if(cols>8)cols=8; const rows=Math.ceil(total/cols);
+ return{pairs,cols,rows,peek:Math.max(1400,3200-lv*90)};
+}
+function seededRand(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function buildDeck(lv,seed){
+ const spec=levelSpec(lv),rnd=seed!=null?seededRand(seed):Math.random;
+ const pool=SYMBOLS.slice(0,Math.max(spec.pairs,12));
+ const chosen=[];const idx=pool.map((_,i)=>i);
+ for(let i=0;i<spec.pairs;i++){const j=Math.floor(rnd()*idx.length);chosen.push(idx.splice(j,1)[0]%SYMBOLS.length);}
+ // ensure unique symbols (pool may repeat glyphs at high pairs -> offset)
+ const seen=new Set();for(let i=0;i<chosen.length;i++){while(seen.has(chosen[i]))chosen[i]=(chosen[i]+1)%SYMBOLS.length;seen.add(chosen[i]);}
+ let deck=[];chosen.forEach(s=>{deck.push(s,s);});
+ for(let i=deck.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+ return{deck,spec};
+}
+function dateSeed(d){return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
+/* ===== Save ===== */
+let save={level:1,gems:0,owned:[0],music:true,sfx:true,dailyDay:0,streak:0,best:{}};
+try{const raw=localStorage.getItem('cosmicMemorySaveV1')||CG.loadData();if(raw)save=Object.assign(save,JSON.parse(raw));}catch(e){}
+function persist(){try{const j=JSON.stringify(save);localStorage.setItem('cosmicMemorySaveV1',j);CG.saveData(j);}catch(e){}}
+/* ===== Audio: deep-space ambient ===== */
+const AudioSys={ctx:null,master:null,musicGain:null,started:false,step:0,timer:null,ducked:false,
+ init(){if(this.ctx)return;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination);
+  this.musicGain=this.ctx.createGain();this.musicGain.gain.value=0;const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=900;this.musicGain.connect(f);f.connect(this.master);}catch(e){}},
+ start(){this.init();if(!this.ctx||this.started)return;this.started=true;if(this.ctx.resume)this.ctx.resume();this.loop();this.timer=setInterval(()=>this.loop(),4000);this.applyMusic();},
+ applyMusic(){if(this.musicGain)this.musicGain.gain.linearRampToValueAtTime(save.music&&!this.ducked?.16:0,this.ctx.currentTime+1);},
+ duck(d){this.ducked=d;this.applyMusic();},
+ loop(){if(!this.ctx)return;const chords=[[110,164.8,261.6,329.6],[87.3,130.8,220,261.6],[98,146.8,246.9,293.7],[82.4,123.5,196,246.9]];const ch=chords[this.step++%4],t=this.ctx.currentTime;
+  ch.forEach((fr,i)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=i?'sine':'triangle';o.frequency.value=fr;o.detune.value=(i-1.5)*4;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14/(i+1),t+1.2);g.gain.linearRampToValueAtTime(0,t+4.4);o.connect(g);g.connect(this.musicGain);o.start(t);o.stop(t+4.5);});
+  if(Math.random()<.8){const notes=[523.3,587.3,659.3,784,880,1046.5];const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.value=notes[Math.floor(Math.random()*notes.length)];
+   const st=t+Math.random()*3;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.05,st+.05);g.gain.exponentialRampToValueAtTime(.0001,st+1.6);o.connect(g);g.connect(this.musicGain);o.start(st);o.stop(st+1.7);}},
+ tone(fr,dur,type,vol,when){if(!this.ctx||!save.sfx)return;const t=this.ctx.currentTime+(when||0),o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||'sine';o.frequency.value=fr;
+  g.gain.setValueAtTime(vol||.15,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur);},
+ flip(){this.tone(660,.12,'sine',.08);},match(combo){const b=523*Math.pow(1.12,Math.min(combo,8));this.tone(b,.25,'sine',.16);this.tone(b*1.5,.35,'sine',.12,.07);},
+ miss(){this.tone(220,.2,'triangle',.08);},win(){[523,659,784,1046].forEach((f,i)=>this.tone(f,.4,'sine',.15,i*.12));}
+};
+document.addEventListener('pointerdown',()=>AudioSys.start(),{once:true});
+document.addEventListener('visibilitychange',()=>{if(AudioSys.musicGain)AudioSys.musicGain.gain.value=document.hidden?0:(save.music?.16:0);});
+/* ===== Background stars ===== */
+const bg=document.getElementById('bg'),bctx=bg.getContext('2d');let stars=[];
+function sizeBg(){bg.width=innerWidth;bg.height=innerHeight;stars=Array.from({length:170},()=>({x:Math.random()*bg.width,y:Math.random()*bg.height,r:Math.random()*1.7+.4,p:Math.random()*6.28}));}
+addEventListener('resize',()=>{sizeBg();fitBoard();});sizeBg();
+(function drawBg(t){const g=bctx.createLinearGradient(0,0,0,bg.height);g.addColorStop(0,'#160a3d');g.addColorStop(.55,'#0b0620');g.addColorStop(1,'#1e0a45');bctx.fillStyle=g;bctx.fillRect(0,0,bg.width,bg.height);
+ // nebula blobs
+ [[.22,.3,'139,92,246'],[.8,.18,'217,70,239'],[.62,.82,'59,7,100']].forEach(([x,y,c])=>{const r=Math.min(bg.width,bg.height)*.42,rg=bctx.createRadialGradient(bg.width*x,bg.height*y,0,bg.width*x,bg.height*y,r);rg.addColorStop(0,`rgba(${c},.34)`);rg.addColorStop(1,`rgba(${c},0)`);bctx.fillStyle=rg;bctx.fillRect(0,0,bg.width,bg.height);});
+ stars.forEach(s=>{bctx.globalAlpha=.45+.55*Math.abs(Math.sin(t/900+s.p));bctx.fillStyle='#fff';bctx.beginPath();bctx.arc(s.x,s.y,s.r,0,6.29);bctx.fill();});bctx.globalAlpha=1;
+ requestAnimationFrame(drawBg);})(0);
+/* ===== Game ===== */
+const $=id=>document.getElementById(id);
+let G=null;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200);}
+function hud(){$('lvl').textContent=G&&G.daily?'Daily':'Lv '+(G?G.level:save.level);
+ $('goal').textContent=G?`Pairs ${G.matched}/${G.spec.pairs} · Moves ${G.moves}`+(G.combo>1?` · Combo ×${G.combo}`:''):'Match the star pairs!';
+ $('gems').textContent='◆ '+save.gems;
+ $('musicBtn').style.opacity=save.music?1:.4;$('sfxBtn').style.opacity=save.sfx?1:.4;
+ $('menuInfo').textContent=`Level ${save.level} · ◆ ${save.gems} · Constellations ${save.owned.length}/${CONSTELLATIONS.length}`+(save.streak?` · Daily streak ${save.streak} 🔥`:'');}
+function fitBoard(){if(!G)return;const wrap=$('boardWrap'),b=$('board');
+ const availW=Math.min(wrap.clientWidth-8,680),availH=wrap.clientHeight-8;
+ const cw=Math.min(availW/G.spec.cols,(availH/G.spec.rows)*.75);
+ b.style.width=(cw*G.spec.cols)+'px';b.style.gridTemplateColumns=`repeat(${G.spec.cols},1fr)`;}
+function startLevel(level,daily){
+ const seed=daily?dateSeed(new Date()):null;
+ const effLv=daily?6+ (dateSeed(new Date())%5):level;
+ const{deck,spec}=buildDeck(effLv,seed);
+ G={level:effLv,daily:!!daily,deck,spec,open:[],matched:0,moves:0,combo:0,lock:true,peeked:false,startedAt:Date.now()};
+ const b=$('board');b.innerHTML='';
+ deck.forEach((sym,i)=>{const[s,name,color]=SYMBOLS[sym];
+  const btn=document.createElement('button');btn.className='card up';btn.dataset.i=i;btn.setAttribute('aria-label','card');
+  btn.innerHTML=`<div class="inner"><div class="face back">✦</div><div class="face front" style="border-color:${color}"><div class="glyph" style="color:${color}">${s}</div><div class="name">${name}</div></div></div>`;
+  btn.onclick=()=>flip(i,btn);b.appendChild(btn);});
+ $('menu').classList.add('hidden');$('win').classList.add('hidden');
+ fitBoard();hud();CG.gameplayStart();
+ toast('Memorize the stars…');
+ setTimeout(()=>{if(!G)return;document.querySelectorAll('.card').forEach(c=>c.classList.remove('up'));G.lock=false;toast('Find the pairs!');},spec.peek);
+}
+function flip(i,btn){
+ if(!G||G.lock||btn.classList.contains('up')||btn.classList.contains('matched'))return;
+ AudioSys.start();AudioSys.flip();btn.classList.add('up');G.open.push({i,btn});
+ if(G.open.length<2)return;
+ G.moves++;const[a,b]=G.open;G.open=[];
+ if(G.deck[a.i]===G.deck[b.i]){
+  G.combo++;G.matched++;a.btn.classList.add('matched');b.btn.classList.add('matched');
+  const gain=5+G.combo*2;save.gems+=gain;AudioSys.match(G.combo);
+  if(G.combo>=2)toast(`Combo ×${G.combo}! +${gain} ◆`);
+  persist();hud();
+  if(G.matched>=G.spec.pairs)setTimeout(winLevel,650);
+ }else{
+  G.combo=0;G.lock=true;AudioSys.miss();hud();
+  setTimeout(()=>{a.btn.classList.remove('up');b.btn.classList.remove('up');G.lock=false;},750);
+ }
+}
+function winLevel(){
+ CG.gameplayStop();AudioSys.win();
+ const par=G.spec.pairs*1.6,stars=G.moves<=par?3:(G.moves<=par*1.7?2:1);
+ const reward=20+stars*10+(G.daily?50:0);save.gems+=reward;
+ if(G.daily){const today=dateSeed(new Date());if(save.dailyDay!==today){const y=new Date(Date.now()-864e5);save.streak=(save.dailyDay===dateSeed(y))?save.streak+1:1;save.dailyDay=today;}}
+ else if(G.level>=save.level)save.level=G.level+1;
+ persist();
+ $('winTitle').textContent=G.daily?'Daily Complete!':'Level '+G.level+' Clear!';
+ $('stars').textContent='★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars);
+ $('winInfo').innerHTML=`${G.moves} moves · +${reward} ◆<br><small>Best possible ≈ ${G.spec.pairs} moves. No lives lost, ever.</small>`;
+ $('nextBtn').textContent=G.daily?'Play Levels ▶':'Next Level ▶';
+ $('bonusBtn').disabled=false;$('win').classList.remove('hidden');hud();
+}
+function peek(rewarded){
+ if(!G||G.lock)return;
+ const show=()=>{G.lock=true;document.querySelectorAll('.card:not(.matched)').forEach(c=>c.classList.add('up'));
+  setTimeout(()=>{document.querySelectorAll('.card:not(.matched)').forEach(c=>c.classList.remove('up'));G.open=[];G.lock=false;},1600);};
+ if(rewarded)CG.rewarded(ok=>{if(ok)show();else toast('Ad unavailable — try again');});
+ else show();
+}
+function renderSky(){
+ $('skyInfo').innerHTML=`◆ ${save.gems} · ${save.owned.length}/${CONSTELLATIONS.length} unlocked<br><small>Earn ◆ by matching pairs. Unlocking is forever.</small>`;
+ const list=$('skyList');list.innerHTML='';
+ CONSTELLATIONS.forEach(([name,cost],i)=>{const owned=save.owned.includes(i);
+  const row=document.createElement('div');row.className='const';
+  row.innerHTML=`<span>${owned?'✦':'☆'} <b>${name}</b></span>`;
+  const btn=document.createElement('button');btn.textContent=owned?'Unlocked':cost+' ◆';btn.disabled=owned||save.gems<cost;
+  btn.onclick=()=>{if(save.gems>=cost&&!owned){save.gems-=cost;save.owned.push(i);persist();renderSky();hud();toast('✦ '+name+' unlocked!');AudioSys.match(4);}};
+  row.appendChild(btn);list.appendChild(row);});
+}
+/* ===== Wiring ===== */
+$('playBtn').onclick=()=>startLevel(save.level,false);
+$('dailyBtn').onclick=()=>startLevel(save.level,true);
+$('restartBtn').onclick=()=>{if(G)startLevel(G.level,G.daily);};
+$('peekBtn').onclick=()=>peek(true);
+$('nextBtn').onclick=()=>{const lv=G.daily?save.level:G.level+1,d=false;$('win').classList.add('hidden');CG.midgame(()=>startLevel(lv,d));};
+$('bonusBtn').onclick=e=>{CG.rewarded(ok=>{if(ok){save.gems+=50;persist();hud();e.target.disabled=true;toast('+50 ◆');}});};
+$('winMenuBtn').onclick=()=>{$('win').classList.add('hidden');$('menu').classList.remove('hidden');hud();};
+$('skyBtn').onclick=$('menuSkyBtn').onclick=()=>{renderSky();$('sky').classList.remove('hidden');};
+$('skyClose').onclick=()=>$('sky').classList.add('hidden');
+$('pauseBtn').onclick=()=>{if(G){CG.gameplayStop();$('pause').classList.remove('hidden');}};
+$('resumeBtn').onclick=()=>{$('pause').classList.add('hidden');CG.gameplayStart();};
+$('pauseMenuBtn').onclick=()=>{$('pause').classList.add('hidden');$('menu').classList.remove('hidden');hud();};
+$('musicBtn').onclick=()=>{save.music=!save.music;persist();AudioSys.start();AudioSys.applyMusic();hud();};
+$('sfxBtn').onclick=()=>{save.sfx=!save.sfx;persist();hud();};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&G)$('pauseBtn').click();});
+CG.init();hud();
+/* test hooks */
+window.__CM={levelSpec,buildDeck,dateSeed,SYMBOLS,CONSTELLATIONS,get G(){return G;},startLevel};
+</script></body></html>

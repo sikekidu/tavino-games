@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Garden TriPeaks Solitaire</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #dceccb;
+    font-family: Georgia, 'Times New Roman', serif; color: #274435;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  #game { position: absolute; left: 0; top: 0; display: block; }
+  /* ---------- HUD: one row, fits 360px portrait ---------- */
+  #hud { position: absolute; top: 0; left: 0; width: 100%; height: 52px;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 6px 6px 2px; pointer-events: none; z-index: 5; }
+  .pill { background: rgba(255,250,232,.94); border: 2px solid #c9a94e; border-radius: 999px;
+    height: 36px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: bold; color: #2e5238; padding: 0 4px;
+    box-shadow: 0 2px 5px rgba(46,82,56,.25); white-space: nowrap; overflow: hidden; }
+  #hudLevel  { width: 46px; }
+  #hudSeeds  { width: 62px; }
+  #hudScore  { width: 62px; }
+  #hudStreak { width: 50px; }
+  .iconbtn { pointer-events: auto; width: 32px; height: 36px; flex: 0 0 32px;
+    border-radius: 999px; border: 2px solid #c9a94e; background: rgba(255,250,232,.94);
+    color: #2e5238; font-size: 16px; cursor: pointer; box-shadow: 0 2px 5px rgba(46,82,56,.25); }
+  .iconbtn.off { opacity: .45; }
+  #goalBar { position: absolute; top: 52px; left: 0; width: 100%; height: 24px; z-index: 5;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+    font-size: 13px; font-style: italic; color: #33543c; text-shadow: 0 1px 0 rgba(255,250,232,.9); }
+  /* ---------- toolbar ---------- */
+  #toolbar { position: absolute; bottom: 0; left: 0; width: 100%; height: 64px; z-index: 5;
+    display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px 10px; }
+  .toolbtn { flex: 1 1 0; max-width: 118px; height: 46px; border-radius: 14px; cursor: pointer;
+    border: 2px solid #8a6d2f; background: linear-gradient(#fdf6dc, #f3e3ae);
+    color: #3a5a34; font-family: inherit; font-size: 14px; font-weight: bold;
+    box-shadow: 0 3px 0 #8a6d2f, 0 5px 8px rgba(46,82,56,.3); }
+  .toolbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a6d2f; }
+  .toolbtn:disabled { opacity: .45; }
+  #btnWild { background: linear-gradient(#ffe9f2, #f7c8dc); border-color: #a44a72; box-shadow: 0 3px 0 #a44a72, 0 5px 8px rgba(46,82,56,.3); }
+  /* ---------- overlays ---------- */
+  .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+    display: none; align-items: flex-start; justify-content: center; padding: 10px; }
+  .overlay.show { display: flex; }
+  .panel { background: rgba(255,251,238,.96); border: 3px solid #c9a94e; border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(39,68,53,.4); padding: 18px 20px; text-align: center;
+    max-width: 440px; width: 100%; max-height: calc(100% - 8px); overflow-y: auto; margin-top: 2vh; }
+  .panel h1 { font-size: 40px; line-height: 1.05; color: #2e6b3e; letter-spacing: .5px;
+    text-shadow: 0 2px 0 #e8d9a0; }
+  .panel h1 .gold { color: #b8860b; }
+  .panel h2 { font-size: 28px; color: #2e6b3e; margin-bottom: 8px; }
+  .subtitle { font-size: 17px; font-style: italic; color: #6b7f4e; margin: 4px 0 12px; }
+  .bigbtn { display: block; width: 100%; margin: 8px 0; padding: 13px 10px; border-radius: 16px;
+    border: 2px solid #2e6b3e; background: linear-gradient(#57a05e, #35754a); color: #fffbe9;
+    font-family: inherit; font-size: 19px; font-weight: bold; cursor: pointer;
+    box-shadow: 0 4px 0 #1f4d2c, 0 7px 12px rgba(39,68,53,.35); }
+  .bigbtn:active { transform: translateY(2px); box-shadow: 0 2px 0 #1f4d2c; }
+  .bigbtn.alt { background: linear-gradient(#fdf6dc, #f3e3ae); color: #3a5a34; border-color: #8a6d2f;
+    box-shadow: 0 4px 0 #8a6d2f, 0 7px 12px rgba(39,68,53,.3); font-size: 16px; padding: 11px 10px; }
+  .bigbtn:disabled { opacity: .5; }
+  .statline { font-size: 15px; margin: 6px 0; color: #33543c; }
+  .stars { font-size: 44px; letter-spacing: 6px; color: #d8d2bd; margin: 2px 0; }
+  .stars .lit { color: #e6a817; text-shadow: 0 2px 4px rgba(184,134,11,.5); }
+  .howtext { text-align: left; font-size: 15px; line-height: 1.5; margin: 8px 2px; }
+  .howtext b { color: #2e6b3e; }
+  #gardenList { text-align: left; margin: 10px 0; }
+  .grow { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 6px 8px; border-bottom: 1px dashed #cdbd8a; font-size: 15px; }
+  .grow.owned { color: #2e6b3e; font-weight: bold; }
+  .grow.next { background: #f7efcd; border-radius: 8px; }
+  .grow .cost { white-space: nowrap; color: #8a6d2f; font-weight: bold; }
+  #toast { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 20;
+    background: rgba(39,68,53,.92); color: #fffbe9; padding: 8px 16px; border-radius: 999px;
+    font-size: 15px; pointer-events: none; opacity: 0; transition: opacity .25s; white-space: nowrap;
+    max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+  #toast.show { opacity: 1; }
+  .smallnote { font-size: 12.5px; color: #7a8a5f; margin-top: 8px; font-style: italic; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="pill" id="hudLevel">Lv 1</div>
+  <div class="pill" id="hudSeeds">🌱 0</div>
+  <div class="pill" id="hudScore">★ 0</div>
+  <div class="pill" id="hudStreak">🔥 ×0</div>
+  <button class="iconbtn" id="btnMusic" title="Music on/off">♫</button>
+  <button class="iconbtn" id="btnSfx" title="Sound effects on/off">♪</button>
+  <button class="iconbtn" id="btnPause" title="Pause">❚❚</button>
+</div>
+<div id="goalBar"></div>
+
+<div id="toolbar">
+  <button class="toolbtn" id="btnUndo">↩ Undo</button>
+  <button class="toolbtn" id="btnHint">💡 Hint</button>
+  <button class="toolbtn" id="btnWild">🌸 Wild ×1</button>
+  <button class="toolbtn" id="btnRestart">↻ Restart</button>
+  <button class="toolbtn" id="btnMenu">☰ Menu</button>
+</div>
+
+<div id="toast"></div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="panel">
+    <h1>Garden<br><span class="gold">TriPeaks</span></h1>
+    <div class="subtitle">~ solitaire among the flowers ~</div>
+    <div class="statline" id="titleStats">🌱 0 seeds · 🌸 1 wild</div>
+    <button class="bigbtn" id="btnPlay">▶ Play Level 1</button>
+    <button class="bigbtn alt" id="btnDaily">☀ Daily Deal</button>
+    <button class="bigbtn alt" id="btnGarden">🌷 My Garden</button>
+    <button class="bigbtn alt" id="btnHow">? How to Play</button>
+    <div class="smallnote">No lives · no timers · free undo · every deal is solvable</div>
+  </div>
+</div>
+
+<div class="overlay" id="howOverlay">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <div class="howtext">
+      <p>🌿 Clear all <b>28 cards</b> from the three garden peaks.</p>
+      <p>🃏 Tap a face-up card that is <b>one rank higher or lower</b> than the waste pile card (King wraps to Ace). Chain cards without drawing to build a <b>streak</b> for bonus points!</p>
+      <p>🌱 Stuck? Tap the <b>stock pile</b> to draw a new waste card. Cards flip face-up when both cards covering them are cleared.</p>
+      <p>🌸 A <b>Wild</b> matches any card. You start with one; earn more from the optional rewarded button.</p>
+      <p>🏡 Win <b>seeds</b> and spend them in <b>My Garden</b> — flower beds, a fountain, a gazebo and more appear in your garden scene.</p>
+      <p>☀ The <b>Daily Deal</b> is the same for everyone each day. Keep your streak alive!</p>
+      <p>💚 Fair by design: no lives, no timers, free unlimited undo and restart, and every deal is generated with a proven solution.</p>
+    </div>
+    <button class="bigbtn" id="btnHowClose">Got it!</button>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOverlay">
+  <div class="panel">
+    <h2>Paused 🌿</h2>
+    <button class="bigbtn" id="btnResume">▶ Resume</button>
+    <button class="bigbtn alt" id="btnPauseRestart">↻ Restart this deal</button>
+    <button class="bigbtn alt" id="btnPauseRedeal">🃏 New deal (free)</button>
+    <button class="bigbtn alt" id="btnPauseMusic">♫ Music: On</button>
+    <button class="bigbtn alt" id="btnPauseSfx">♪ Sound: On</button>
+    <button class="bigbtn alt" id="btnPauseMute">🔇 Mute all: Off</button>
+    <button class="bigbtn alt" id="btnPauseMenu">☰ Main Menu</button>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay">
+  <div class="panel">
+    <h2 id="winTitle">Garden Cleared! 🌸</h2>
+    <div class="stars" id="winStars"><span>★</span><span>★</span><span>★</span></div>
+    <div class="statline" id="winStats"></div>
+    <div class="statline" id="winSeeds"></div>
+    <button class="bigbtn alt" id="btnDouble">🎬 Watch ad: double seeds</button>
+    <button class="bigbtn" id="btnNext">Next Level ▶</button>
+    <button class="bigbtn alt" id="btnReplay">↻ Play again</button>
+    <button class="bigbtn alt" id="btnWinMenu">☰ Main Menu</button>
+  </div>
+</div>
+
+<div class="overlay" id="gardenOverlay">
+  <div class="panel">
+    <h2>My Garden 🌷</h2>
+    <div class="statline" id="gardenSeeds">🌱 0 seeds</div>
+    <div id="gardenList"></div>
+    <button class="bigbtn" id="btnBuyGarden">Plant next</button>
+    <button class="bigbtn alt" id="btnGardenClose">Close</button>
+    <div class="smallnote">Everything you plant appears in your garden scene.</div>
+  </div>
+</div>
+
+<div class="overlay" id="stuckOverlay">
+  <div class="panel">
+    <h2>No moves left 🌧</h2>
+    <div class="howtext" style="text-align:center">
+      <p>The stock is empty and no card matches.<br>Don't worry — there's never a forced loss here.</p>
+    </div>
+    <button class="bigbtn" id="btnStuckUndo">↩ Undo a move</button>
+    <button class="bigbtn alt" id="btnStuckWild">🌸 Use a Wild</button>
+    <button class="bigbtn alt" id="btnStuckRestart">↻ Restart deal (free)</button>
+    <button class="bigbtn alt" id="btnStuckClose">Keep looking</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   Garden TriPeaks Solitaire
+   Classic TriPeaks (28-card three-peak tableau, stock + waste),
+   lush garden theme. Fair by construction: every deal is built
+   around a known solution path (see generateDeal) and re-proven
+   by an independent solver (solveDeal) in tests.
+   Single file, procedural canvas art + WebAudio, no assets.
+   ================================================================ */
+
+/* ---------------- utils ---------------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const SUITS = ['♠', '♥', '♦', '♣'];           // 0 spade 1 heart 2 diamond 3 club
+const isRed = suit => suit === 1 || suit === 2;
+/* One rank higher or lower, with K-A wrap. */
+function adjacent(a, b) {
+  const d = Math.abs(a - b);
+  return d === 1 || d === 12;
+}
+function todayStr(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function dailySeed(dateStr) { return hashStr('garden-tripeaks-daily-' + (dateStr || todayStr())); }
+
+/* ---------------- tableau geometry ----------------
+   Standard TriPeaks: rows of 3 / 6 / 9 face-down cards forming
+   three peaks over a face-up base row of 10. Coordinates are in
+   "base-card spacing" units; a card is uncovered (and flips
+   face-up) when both cards covering it have been removed. */
+const TABLEAU = (() => {
+  const cards = [];
+  const add = (row, x, coverers, peak) => {
+    const c = { id: cards.length, row, x, coverers: coverers || [], peak: !!peak };
+    cards.push(c); return c;
+  };
+  // ids: 0-2 peaks, 3-8 row2, 9-17 row3, 18-27 base
+  for (let p = 0; p < 3; p++) add(0, 1.5 + 3 * p, [], true);
+  for (let p = 0; p < 3; p++) { add(1, 1 + 3 * p); add(1, 2 + 3 * p); }
+  for (let i = 0; i < 9; i++) add(2, 0.5 + i);
+  for (let i = 0; i < 10; i++) add(3, i);
+  for (let p = 0; p < 3; p++) {
+    cards[p].coverers = [3 + 2 * p, 4 + 2 * p];                 // peak <- row2 pair
+    cards[3 + 2 * p].coverers = [9 + 3 * p, 10 + 3 * p];        // row2 left  <- row3
+    cards[4 + 2 * p].coverers = [10 + 3 * p, 11 + 3 * p];       // row2 right <- row3
+  }
+  for (let i = 0; i < 9; i++) cards[9 + i].coverers = [18 + i, 19 + i]; // row3 <- base
+  return cards;
+})();
+
+/* ---------------- levels & goals ---------------- */
+function levelParams(level) {
+  const stock = level <= 2 ? 23 : Math.max(15, 23 - Math.floor((level - 1) / 3));
+  const drawProb = Math.min(0.42, 0.16 + level * 0.008);
+  const types = ['clear', 'score', 'streak', 'peaks'];
+  const goalType = types[(level - 1) % 4];
+  let goalTarget = 0, goalText = '';
+  if (goalType === 'clear') { goalText = 'Goal: clear the whole garden'; }
+  if (goalType === 'score') { goalTarget = 800 + Math.min(600, level * 15); goalText = 'Goal: score ' + goalTarget + '+'; }
+  if (goalType === 'streak') { goalTarget = Math.min(12, 5 + Math.floor(level / 3)); goalText = 'Goal: streak of ' + goalTarget + '+'; }
+  if (goalType === 'peaks') { goalTarget = 3; goalText = 'Goal: clear all 3 peaks'; }
+  return { level, stock, drawProb, goalType, goalTarget, goalText };
+}
+
+/* ---------------- garden meta ---------------- */
+const GARDEN_ITEMS = [
+  { name: 'Seedling Bed',       icon: '🌱', cost: 80 },
+  { name: 'Tulip Rows',         icon: '🌷', cost: 120 },
+  { name: 'Stone Path',         icon: '🪨', cost: 180 },
+  { name: 'Rose Arch',          icon: '🌹', cost: 260 },
+  { name: 'Bird Bath',          icon: '🐦', cost: 380 },
+  { name: 'Sunflower Corner',   icon: '🌻', cost: 550 },
+  { name: 'Hedge Border',       icon: '🌿', cost: 800 },
+  { name: 'Fountain',           icon: '⛲', cost: 1150 },
+  { name: 'Koi Pond',           icon: '🐠', cost: 1600 },
+  { name: 'Gazebo',             icon: '🏡', cost: 2200 },
+  { name: 'Glass Greenhouse',   icon: '🪴', cost: 3000 },
+  { name: 'Grand Garden Gate',  icon: '🌸', cost: 4200 },
+];
+
+/* ---------------- save ---------------- */
+const SAVE_KEY = 'gardenTriPeaksSaveV1';
+function defaultSave() {
+  return { level: 1, seeds: 0, wilds: 1, garden: 0, stars: {}, totalWins: 0,
+           musicOn: true, sfxOn: true, muted: false,
+           dailyStreak: 0, lastDailyWin: '', dailyDone: '' };
+}
+let save = defaultSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+} catch (e) { /* storage unavailable: play session-only */ }
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  if (CG.ready && CG.sdk.data) {
+    try { CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+}
+/* ================= CRAZYGAMES SDK (safe fallback) =================
+   Swappable per portal: replace this block + the script tag in
+   <head> to ship on another portal; gameplay code only calls
+   CG.gameplayStart/Stop, CG.midgame, CG.rewarded. */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try {
+        if (s.data && save.level === 1 && save.seeds === 0 && save.garden === 0) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); refreshTitle(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled */ }
+  },
+  gameplayStart() {
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  /* Midgame ad at a natural break (Next Level). No-op without SDK. */
+  midgame() {
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: finish,
+          adError: finish,
+        });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000); // never trap the player
+    });
+  },
+  /* Rewarded ad. Resolves true if reward earned. Without SDK (local/dev
+     play) the reward is granted directly so buttons never feel dead. */
+  rewarded() {
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= SOUND (WebAudio synth, zero assets) ================= */
+const Sound = {
+  ctx: null, master: null, adMuted: false,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); Music.maybeStart(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  sfxOk() { return this.ctx && save.sfxOn && !save.muted && !this.adMuted; },
+  tone(freq, dur, type, vol, delay, slideTo) {
+    if (!this.sfxOk()) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.25, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  noise(dur, vol, delay, freq) {
+    if (!this.sfxOk()) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.value = freq || 2400; f.Q.value = 0.8;
+    const g = this.ctx.createGain(); g.gain.value = vol || 0.15;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  click() { this.tone(740, 0.07, 'triangle', 0.14); },
+  flip() { this.noise(0.12, 0.10, 0, 3200); this.tone(980, 0.06, 'sine', 0.05, 0.02); },
+  place() { this.noise(0.07, 0.12, 0, 1400); this.tone(392, 0.10, 'triangle', 0.14); },
+  draw() { this.noise(0.14, 0.10, 0, 2200); },
+  invalid() { this.tone(196, 0.14, 'triangle', 0.12, 0, 165); },
+  /* streak chime: pentatonic pitch rises with the streak */
+  streak(n) {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3];
+    const f = scale[clamp(n - 1, 0, scale.length - 1)];
+    this.tone(f, 0.35, 'sine', 0.16);
+    this.tone(f * 2, 0.22, 'sine', 0.05);
+  },
+  peak() { [659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.16, i * 0.09)); },
+  wild() { [880, 1108.7, 1318.5, 1760].forEach((f, i) => this.tone(f, 0.35, 'sine', 0.13, i * 0.07)); },
+  win() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.55, 'triangle', 0.17, i * 0.12)); },
+  coin() { this.tone(1568, 0.18, 'sine', 0.13); this.tone(2093, 0.3, 'sine', 0.11, 0.07); },
+};
+
+/* Gentle piano loop: Cmaj7 - Am7 - Fmaj7 - G6, soft plucked tones.
+   Starts on first interaction, pauses when tab hidden, ducks for ads,
+   respects music toggle + master mute. */
+const Music = {
+  timer: null, step: 0, nextTime: 0,
+  chords: [ // midi note numbers
+    [48, 60, 64, 67, 71],  // Cmaj7
+    [45, 57, 60, 64, 67],  // Am7
+    [41, 53, 57, 60, 64],  // Fmaj7
+    [43, 55, 59, 62, 64],  // G6
+  ],
+  arp: [1, 2, 3, 4, 3, 2, 3, 4],
+  midi(m) { return 440 * Math.pow(2, (m - 69) / 12); },
+  ok() { return Sound.ctx && save.musicOn && !save.muted && !Sound.adMuted &&
+               !(typeof document !== 'undefined' && document.hidden); },
+  maybeStart() { this.refresh(); },
+  refresh() {
+    if (this.ok() && !this.timer) {
+      this.nextTime = Sound.ctx.currentTime + 0.1;
+      this.timer = setInterval(() => this.schedule(), 120);
+    } else if (!this.ok() && this.timer) {
+      clearInterval(this.timer); this.timer = null;
+    }
+  },
+  piano(freq, t0, vol, dur) {
+    const ctx = Sound.ctx;
+    const g = ctx.createGain();
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq;
+    const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = freq * 2;
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(f); f.connect(Sound.master);
+    o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
+  },
+  schedule() {
+    if (!this.ok()) { this.refresh(); return; }
+    const stepDur = 0.42; // ~71 bpm eighth notes, calm
+    while (this.nextTime < Sound.ctx.currentTime + 0.35) {
+      const bar = Math.floor(this.step / 8) % 4;
+      const idx = this.step % 8;
+      const chord = this.chords[bar];
+      if (idx === 0) this.piano(this.midi(chord[0]), this.nextTime, 0.16, 2.6); // soft bass
+      const note = chord[this.arp[idx]];
+      this.piano(this.midi(note + 12), this.nextTime, idx % 2 ? 0.055 : 0.085, 1.4);
+      if (idx === 4 && bar % 2 === 1) // occasional high melody sparkle
+        this.piano(this.midi(chord[4] + 24), this.nextTime, 0.04, 1.8);
+      this.step++;
+      this.nextTime += stepDur;
+    }
+  },
+};
+if (typeof document !== 'undefined' && document.addEventListener)
+  document.addEventListener('visibilitychange', () => Music.refresh());
+
+/* ================= DEAL GENERATION (constructive) =================
+   Guaranteed solvable by construction:
+   1. Pick a random legal removal order for the 28 tableau cards
+      (a card only after both cards covering it — so it is face-up
+      and playable at its turn).
+   2. Walk ranks along that order: each tableau card is assigned a
+      rank one above/below the current waste rank (K-A wrap), so it
+      can always be played. Occasionally insert a stock draw first
+      (new waste rank), which breaks the chain like a real game.
+      Solution draws never exceed the stock size.
+   3. Suits are assigned without duplication (a real 52-card deck,
+      possibly a subset when the stock is trimmed for difficulty);
+      the rest of the stock is filled with unused deck cards.
+   The recorded solutionActions are the constructive proof; the
+   independent solver below re-proves deals from scratch in tests. */
+function generateDeal(level, seed) {
+  const params = levelParams(level);
+  const rng = mulberry32(seed >>> 0);
+  for (let attempt = 0; attempt < 200; attempt++) {
+    /* 1. random legal removal order */
+    const removed = new Array(28).fill(false);
+    const order = [];
+    while (order.length < 28) {
+      const avail = [];
+      for (const c of TABLEAU)
+        if (!removed[c.id] && c.coverers.every(k => removed[k])) avail.push(c.id);
+      const pick = avail[Math.floor(rng() * avail.length)];
+      removed[pick] = true; order.push(pick);
+    }
+    /* 2. rank walk along the order */
+    const rankCount = new Array(14).fill(0);
+    const wasteRank = 1 + Math.floor(rng() * 13);
+    rankCount[wasteRank]++;
+    const ranks = new Array(28).fill(0);
+    const drawRanks = [];
+    const actions = [];
+    const maxDraws = params.stock - 1; // keep at least 1 spare stock card
+    let prev = wasteRank, ok = true;
+    for (const id of order) {
+      if (drawRanks.length < maxDraws && rng() < params.drawProb) {
+        // insert a stock draw: any rank still available in the deck
+        let dr = 0;
+        for (let t = 0; t < 30 && !dr; t++) {
+          const cand = 1 + Math.floor(rng() * 13);
+          if (rankCount[cand] < 4) dr = cand;
+        }
+        if (dr) { rankCount[dr]++; drawRanks.push(dr); actions.push({ type: 'draw' }); prev = dr; }
+      }
+      const dirs = rng() < 0.5 ? [1, -1] : [-1, 1];
+      let placed = 0;
+      for (const d of dirs) {
+        const cand = ((prev - 1 + d + 13) % 13) + 1;
+        if (rankCount[cand] < 4) { placed = cand; break; }
+      }
+      if (!placed) { ok = false; break; } // both neighbours exhausted: retry
+      rankCount[placed]++; ranks[id] = placed;
+      actions.push({ type: 'play', id });
+      prev = placed;
+    }
+    if (!ok) continue;
+    /* 3. suits without duplication + stock filler */
+    const suitPool = {}; // rank -> shuffled suits still free
+    for (let r = 1; r <= 13; r++) {
+      const s = [0, 1, 2, 3];
+      for (let i = 3; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+      suitPool[r] = s;
+    }
+    const takeSuit = r => suitPool[r].pop();
+    const waste = { rank: wasteRank, suit: takeSuit(wasteRank) };
+    const tableau = TABLEAU.map(c => ({ id: c.id, row: c.row, x: c.x, peak: c.peak,
+                                        coverers: c.coverers.slice(),
+                                        rank: ranks[c.id], suit: takeSuit(ranks[c.id]) }));
+    const stock = drawRanks.map(r => ({ rank: r, suit: takeSuit(r) }));
+    const filler = [];
+    for (let r = 1; r <= 13; r++) for (const s of suitPool[r]) filler.push({ rank: r, suit: s });
+    for (let i = filler.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1)); [filler[i], filler[j]] = [filler[j], filler[i]];
+    }
+    while (stock.length < params.stock) stock.push(filler.pop());
+    return { level, seed: seed >>> 0, params, tableau, stock, waste,
+             solutionActions: actions, solutionDraws: drawRanks.length };
+  }
+  throw new Error('generateDeal: could not construct a deal');
+}
+
+/* ================= INDEPENDENT SOLVER =================
+   DFS over (removedMask, stockIndex, wasteRank) with a dead-state
+   memo. Knows nothing about how the deal was constructed; used in
+   tests to re-prove every generated deal solvable. Returns the
+   action list of a full clear, or null if unsolvable / node cap. */
+function solveDeal(deal, nodeCap) {
+  const cap = nodeCap || 4000000;
+  const coverMask = deal.tableau.map(c =>
+    c.coverers.reduce((m, k) => m | (1 << k), 0));
+  const ranks = deal.tableau.map(c => c.rank);
+  const dependents = deal.tableau.map(() => []);
+  deal.tableau.forEach(c => c.coverers.forEach(k => dependents[k].push(c.id)));
+  const stockRanks = deal.stock.map(c => c.rank);
+  const FULL = (1 << 28) - 1;
+  const dead = new Set();
+  let nodes = 0;
+  const path = [];
+  function dfs(mask, stockIdx, wasteRank) {
+    if (mask === FULL) return true;
+    if (++nodes > cap) return false;
+    const key = (mask * 64 + stockIdx) * 16 + wasteRank;
+    if (dead.has(key)) return false;
+    // playable cards, best first (uncovering value, then peaks)
+    const plays = [];
+    for (let id = 0; id < 28; id++) {
+      if (mask & (1 << id)) continue;
+      if ((mask & coverMask[id]) !== coverMask[id]) continue; // still covered
+      if (!adjacent(ranks[id], wasteRank)) continue;
+      let unlock = 0;
+      for (const j of dependents[id]) if (!(mask & (1 << j))) unlock++;
+      plays.push({ id, unlock: unlock + (deal.tableau[id].peak ? 2 : 0) });
+    }
+    plays.sort((a, b) => b.unlock - a.unlock);
+    for (const p of plays) {
+      path.push({ type: 'play', id: p.id });
+      if (dfs(mask | (1 << p.id), stockIdx, ranks[p.id])) return true;
+      path.pop();
+      if (nodes > cap) return false;
+    }
+    if (stockIdx < stockRanks.length) {
+      path.push({ type: 'draw' });
+      if (dfs(mask, stockIdx + 1, stockRanks[stockIdx])) return true;
+      path.pop();
+    }
+    dead.add(key);
+    return false;
+  }
+  const solved = dfs(0, 0, deal.waste.rank);
+  return { solved, actions: solved ? path.slice() : null, nodes,
+           capped: nodes > cap };
+}
+
+/* ================= GAME STATE ================= */
+const G = {
+  screen: 'title',        // title | playing | paused | won
+  mode: 'level',          // level | daily
+  level: 1, deal: null, seed: 0,
+  removed: [], stockIdx: 0, wasteRank: 0, wasteSuit: 0, wildActive: false,
+  score: 0, streak: 0, bestStreak: 0, moves: 0, draws: 0, peaksCleared: 0,
+  history: [], over: false, doubled: false, seedsEarned: 0, starsEarned: 0,
+  hintId: -2, hintUntil: 0, stuckShown: false,
+};
+const anims = { fly: [], petals: [], floaters: [], flips: {}, shakes: {} };
+
+function isFaceUp(id) {
+  return G.deal.tableau[id].coverers.every(k => G.removed[k]);
+}
+function playableIds() {
+  const out = [];
+  if (!G.deal) return out;
+  for (const c of G.deal.tableau) {
+    if (G.removed[c.id] || !isFaceUp(c.id)) continue;
+    if (G.wildActive || adjacent(c.rank, G.wasteRank)) out.push(c.id);
+  }
+  return out;
+}
+function stockLeft() { return G.deal ? G.deal.stock.length - G.stockIdx : 0; }
+function goalMet() {
+  if (!G.deal) return false;
+  const p = G.deal.params;
+  if (p.goalType === 'clear') return G.over;
+  if (p.goalType === 'score') return G.score >= p.goalTarget;
+  if (p.goalType === 'streak') return G.bestStreak >= p.goalTarget;
+  if (p.goalType === 'peaks') return G.peaksCleared >= 3;
+  return false;
+}
+
+function snapshot() {
+  return { removed: G.removed.slice(), stockIdx: G.stockIdx,
+           wasteRank: G.wasteRank, wasteSuit: G.wasteSuit, wildActive: G.wildActive,
+           score: G.score, streak: G.streak, bestStreak: G.bestStreak,
+           moves: G.moves, draws: G.draws, peaksCleared: G.peaksCleared,
+           wilds: save.wilds };
+}
+function restore(s) {
+  G.removed = s.removed.slice(); G.stockIdx = s.stockIdx;
+  G.wasteRank = s.wasteRank; G.wasteSuit = s.wasteSuit; G.wildActive = s.wildActive;
+  G.score = s.score; G.streak = s.streak; G.bestStreak = s.bestStreak;
+  G.moves = s.moves; G.draws = s.draws; G.peaksCleared = s.peaksCleared;
+  save.wilds = s.wilds; G.over = false; G.stuckShown = false;
+  anims.fly.length = 0;
+}
+
+function startDeal(level, seed, mode) {
+  G.level = level; G.seed = seed >>> 0; G.mode = mode || 'level';
+  G.deal = generateDeal(level, G.seed);
+  resetDealState();
+  G.screen = 'playing';
+  hideAllOverlays();
+  CG.gameplayStart();
+  refreshHud();
+  toast(mode === 'daily' ? '☀ Daily Deal — good luck!' :
+        'Level ' + level + ' · ' + G.deal.params.goalText.replace('Goal: ', ''));
+}
+function resetDealState() {
+  G.removed = new Array(28).fill(false);
+  G.stockIdx = 0;
+  G.wasteRank = G.deal.waste.rank; G.wasteSuit = G.deal.waste.suit;
+  G.wildActive = false;
+  G.score = 0; G.streak = 0; G.bestStreak = 0; G.moves = 0; G.draws = 0;
+  G.peaksCleared = 0; G.history = []; G.over = false; G.doubled = false;
+  G.seedsEarned = 0; G.starsEarned = 0; G.hintId = -2; G.stuckShown = false;
+  anims.fly.length = 0; anims.floaters.length = 0;
+}
+function startLevel(level, seed) {
+  startDeal(level, seed == null ? (Math.random() * 0xFFFFFFFF) >>> 0 : seed, 'level');
+}
+function startDaily() {
+  // Same date-seeded deal for everyone; difficulty like a mid level.
+  startDeal(12, dailySeed(), 'daily');
+}
+function restartDeal() {           // free, unlimited, same deal
+  if (!G.deal) return;
+  resetDealState();
+  G.screen = 'playing';
+  hideAllOverlays();
+  CG.gameplayStart();
+  refreshHud();
+  toast('↻ Deal restarted — free, as always');
+}
+
+function afterAction() {
+  refreshHud();
+  if (G.over) return;
+  const plays = playableIds();
+  if (plays.length === 0) {
+    if (stockLeft() > 0) {
+      toast('No matches — tap the stock to draw 🌱');
+    } else if (!G.wildActive && !G.stuckShown) {
+      G.stuckShown = true;
+      showOverlay('stuckOverlay');
+      refreshStuckButtons();
+    }
+  }
+}
+
+function tapCard(id) {
+  if (G.screen !== 'playing' || G.over || !G.deal) return false;
+  const c = G.deal.tableau[id];
+  if (!c || G.removed[id]) return false;
+  if (!isFaceUp(id)) {
+    anims.shakes[id] = performance.now(); Sound.invalid();
+    toast('Clear the cards below it first 🌿');
+    return false;
+  }
+  if (!G.wildActive && !adjacent(c.rank, G.wasteRank)) {
+    anims.shakes[id] = performance.now(); Sound.invalid();
+    toast('Needs a ' + RANKS[((G.wasteRank - 2 + 13) % 13) + 1] + ' or ' +
+          RANKS[(G.wasteRank % 13) + 1] + ' — or use a Wild 🌸');
+    return false;
+  }
+  G.history.push(snapshot());
+  const wasWild = G.wildActive;
+  G.wildActive = false;
+  G.removed[id] = true;
+  G.wasteRank = c.rank; G.wasteSuit = c.suit;
+  G.moves++;
+  G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak);
+  const pts = 10 + 5 * (G.streak - 1);      // streak bonus grows per card
+  G.score += pts;
+  Sound.place(); Sound.streak(G.streak);
+  const pos = cardPos(id), wp = wastePos();
+  anims.fly.push({ rank: c.rank, suit: c.suit, x0: pos.x, y0: pos.y,
+                   x1: wp.x, y1: wp.y, t0: performance.now(), dur: 260 });
+  anims.floaters.push({ x: pos.x + L.cw / 2, y: pos.y - 4, text: '+' + pts,
+                        t0: performance.now(), color: G.streak >= 4 ? '#b8860b' : '#2e6b3e' });
+  if (G.streak >= 3) spawnPetals(pos.x + L.cw / 2, pos.y + L.ch / 2, Math.min(14, 4 + G.streak));
+  if (c.peak) {
+    G.peaksCleared++; G.score += 150;
+    Sound.peak();
+    spawnPetals(pos.x + L.cw / 2, pos.y + L.ch / 2, 26);
+    toast('⛰ Peak cleared! +150 (' + G.peaksCleared + '/3)');
+  }
+  // newly uncovered cards flip
+  for (const o of G.deal.tableau)
+    if (!G.removed[o.id] && o.coverers.includes(id) && isFaceUp(o.id)) {
+      anims.flips[o.id] = performance.now(); Sound.flip();
+    }
+  if (wasWild) toast('🌸 Wild blooms into a ' + RANKS[c.rank] + '!');
+  if (G.removed.every(Boolean)) { winLevel(); return true; }
+  afterAction();
+  return true;
+}
+
+function drawStock() {
+  if (G.screen !== 'playing' || G.over || !G.deal) return false;
+  if (stockLeft() <= 0) {
+    Sound.invalid();
+    toast('Stock is empty — undo or use a Wild 🌸');
+    if (!G.wildActive && playableIds().length === 0 && !G.stuckShown) {
+      G.stuckShown = true; showOverlay('stuckOverlay'); refreshStuckButtons();
+    }
+    return false;
+  }
+  G.history.push(snapshot());
+  const card = G.deal.stock[G.stockIdx++];
+  G.wasteRank = card.rank; G.wasteSuit = card.suit;
+  G.wildActive = false;
+  G.streak = 0; G.draws++; G.moves++;
+  Sound.draw();
+  const sp = stockPos(), wp = wastePos();
+  anims.fly.push({ rank: card.rank, suit: card.suit, x0: sp.x, y0: sp.y,
+                   x1: wp.x, y1: wp.y, t0: performance.now(), dur: 240 });
+  afterAction();
+  return true;
+}
+
+function undo() {
+  if (!G.history.length || G.screen === 'title' || G.over) return false;
+  restore(G.history.pop());
+  hideOverlay('stuckOverlay');
+  Sound.flip();
+  refreshHud();
+  return true;
+}
+
+function useWild() {
+  if (G.screen !== 'playing' || G.over) return false;
+  if (G.wildActive) { toast('🌸 Wild is active — tap any face-up card!'); return false; }
+  if (save.wilds <= 0) return false;
+  G.history.push(snapshot());
+  save.wilds--; G.wildActive = true; G.stuckShown = false;
+  persist(); Sound.wild();
+  hideOverlay('stuckOverlay');
+  toast('🌸 Wild! Tap any face-up card');
+  refreshHud();
+  return true;
+}
+async function wildButton() {
+  if (G.screen !== 'playing' || G.over) return;
+  if (save.wilds > 0) { useWild(); return; }
+  const ok = await CG.rewarded();       // rewarded hook; local grant w/o SDK
+  if (ok) {
+    save.wilds++; persist(); Sound.coin();
+    toast('🌸 +1 Wild earned!');
+    refreshHud(); refreshStuckButtons();
+  } else toast('No ad available right now 🌧');
+}
+
+function hint() {
+  if (G.screen !== 'playing' || G.over) return;
+  const plays = playableIds();
+  G.hintUntil = performance.now() + 1400;
+  if (plays.length) {
+    // prefer a play that uncovers new cards
+    let best = plays[0], bestScore = -1;
+    for (const id of plays) {
+      let s = G.deal.tableau[id].peak ? 3 : 0;
+      for (const o of G.deal.tableau)
+        if (!G.removed[o.id] && o.coverers.includes(id)) s++;
+      if (s > bestScore) { bestScore = s; best = id; }
+    }
+    G.hintId = best;
+    toast('💡 Try the ' + RANKS[G.deal.tableau[best].rank] + SUITS[G.deal.tableau[best].suit]);
+  } else if (stockLeft() > 0) {
+    G.hintId = -1; toast('💡 Draw from the stock');
+  } else {
+    G.hintId = -2; toast('💡 Undo or use a Wild 🌸');
+  }
+  Sound.click();
+}
+
+function winLevel() {
+  G.over = true; G.screen = 'won';
+  const stockBonus = stockLeft() * 20;
+  G.score += stockBonus;
+  const met = goalMet() || G.deal.params.goalType === 'clear';
+  G.starsEarned = 1 + (met ? 1 : 0) +
+    (met && (stockLeft() >= 3 || G.bestStreak >= 8) ? 1 : 0);
+  let seeds = Math.floor(G.score / 8) + 50 + (met ? 40 : 0);
+  if (G.mode === 'daily') {
+    const today = todayStr();
+    if (save.dailyDone !== today) {
+      seeds += 100;
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      save.dailyStreak = (save.lastDailyWin === todayStr(y)) ? save.dailyStreak + 1 : 1;
+      save.lastDailyWin = today; save.dailyDone = today;
+    }
+  } else {
+    const prev = save.stars[G.level] || 0;
+    if (G.starsEarned > prev) save.stars[G.level] = G.starsEarned;
+    if (G.level >= save.level) save.level = G.level + 1;
+    if (G.level % 5 === 0) { save.wilds++; }   // a wild every 5 levels
+  }
+  G.seedsEarned = seeds;
+  save.seeds += seeds; save.totalWins++;
+  persist();
+  CG.gameplayStop();
+  Sound.win(); Sound.coin();
+  for (let i = 0; i < 5; i++)
+    spawnPetals(W * (0.2 + 0.15 * i), H * 0.35, 22);
+  refreshHud(); refreshTitle();
+  setTimeout(() => { if (G.screen === 'won') showWin(); }, 650);
+}
+function showWin() {
+  document.getElementById('winTitle').textContent =
+    G.mode === 'daily' ? 'Daily Deal Cleared! ☀' : 'Garden Cleared! 🌸';
+  const starEls = document.querySelectorAll('#winStars span');
+  starEls.forEach((el, i) => el.classList.toggle('lit', i < G.starsEarned));
+  document.getElementById('winStats').textContent =
+    'Score ' + G.score + ' · Best streak ×' + G.bestStreak +
+    ' · Stock left ' + stockLeft() +
+    (goalMet() || G.deal.params.goalType === 'clear' ? ' · Goal ✓' : ' · Goal missed');
+  document.getElementById('winSeeds').textContent =
+    '🌱 +' + G.seedsEarned + ' seeds' +
+    (G.mode === 'daily' ? ' · Daily streak 🔥 ' + save.dailyStreak : '');
+  const dbl = document.getElementById('btnDouble');
+  dbl.disabled = G.doubled;
+  dbl.textContent = G.doubled ? '🎬 Seeds doubled ✓' : '🎬 Watch ad: double seeds';
+  document.getElementById('btnNext').textContent =
+    G.mode === 'daily' ? '▶ Play Level ' + save.level : 'Next Level ▶';
+  showOverlay('winOverlay');
+}
+async function doubleSeeds() {
+  if (G.doubled || G.screen !== 'won') return;
+  const ok = await CG.rewarded();
+  if (ok) {
+    G.doubled = true;
+    save.seeds += G.seedsEarned; persist();
+    Sound.coin(); toast('🌱 Seeds doubled!');
+    refreshHud(); refreshTitle(); showWin();
+  } else toast('No ad available right now 🌧');
+}
+
+/* garden purchase: items planted in order, shown in the scene */
+function buyGarden() {
+  if (save.garden >= GARDEN_ITEMS.length) return false;
+  const item = GARDEN_ITEMS[save.garden];
+  if (save.seeds < item.cost) return false;
+  save.seeds -= item.cost; save.garden++;
+  persist(); Sound.coin();
+  spawnPetals(W / 2, H * 0.7, 30);
+  toast(item.icon + ' ' + item.name + ' planted!');
+  refreshHud(); refreshTitle(); refreshGarden();
+  return true;
+}
+
+/* ================= CANVAS / LAYOUT ================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+let VIEW_OX = 0, VIEW_OY = 0; // effective viewport offset inside iframe
+const L = {}; // layout rects
+/* HUD one-row budget (px): pills + icon buttons + gaps + padding.
+   Must stay <= 360 so portrait phones never wrap/clip the HUD. */
+const HUD_ITEMS = [46, 62, 62, 50, 32, 32, 32];
+const HUD_GAP = 4, HUD_PAD = 12;
+function hudWidth() {
+  return HUD_ITEMS.reduce((a, b) => a + b, 0) + HUD_GAP * (HUD_ITEMS.length - 1) + HUD_PAD;
+}
+
+/* Some portals embed the game in a fixed-size iframe that a phone
+   browser center-crops instead of scaling. If the iframe is much
+   wider than the device screen on a touch device, lay out for the
+   device width and center that viewport inside the iframe, so the
+   visible center crop shows the whole game. Normal embeds
+   (iframe == visible size, desktop) are unaffected. */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const rawW = window.innerWidth, rawH = window.innerHeight;
+  const screenW = (window.screen && window.screen.width) || rawW;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  W = (coarse && rawW > screenW * 1.15) ? Math.max(300, screenW) : rawW;
+  H = rawH;
+  VIEW_OX = Math.round((rawW - W) / 2);
+  VIEW_OY = 0;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.style.left = VIEW_OX + 'px';
+  canvas.style.top = VIEW_OY + 'px';
+  canvas.style.right = 'auto';
+  canvas.style.bottom = 'auto';
+  for (const id of ['hud', 'toolbar', 'goalBar']) {
+    const el = document.getElementById(id);
+    if (el && el.style) {
+      el.style.left = VIEW_OX + 'px';
+      el.style.width = W + 'px';
+      el.style.right = 'auto';
+    }
+  }
+  const overlays = document.querySelectorAll ? document.querySelectorAll('.overlay') : [];
+  overlays.forEach(el => {
+    if (el && el.style) {
+      el.style.left = VIEW_OX + 'px';
+      el.style.width = W + 'px';
+      el.style.right = 'auto';
+    }
+  });
+  const toastEl = document.getElementById('toast');
+  if (toastEl && toastEl.style) toastEl.style.left = (VIEW_OX + W / 2) + 'px';
+  computeLayout();
+}
+function computeLayout() {
+  const hudH = 52, goalH = 24, toolH = 64;
+  const availH = Math.max(220, H - hudH - goalH - toolH);
+  /* Card width from both constraints. Board width = 9 spacings + 1
+     card, spacing = cw/1.22 (slight horizontal overlap, rank corner
+     always visible) => boardW ~= 8.38*cw. Height: tableau rows
+     overlap vertically (row step 0.52*ch) + stock row. */
+  const cwByW = (W - 16) / 8.38;
+  const cwByH = (availH - 34) / (1.4 * (1 + 3 * 0.52) + 1.4);
+  L.cw = clamp(Math.min(cwByW, cwByH), 24, 92);
+  L.ch = L.cw * 1.4;
+  L.spacing = L.cw / 1.22;
+  L.rowStep = L.ch * 0.52;
+  L.boardW = 9 * L.spacing + L.cw;
+  L.boardX = (W - L.boardW) / 2;
+  const tableauH = L.ch + 3 * L.rowStep;
+  const totalH = tableauH + 14 + L.ch;
+  L.boardY = hudH + goalH + Math.max(4, (availH - totalH) * 0.42);
+  L.stockY = L.boardY + tableauH + 14;
+  L.centerX = W / 2;
+}
+function cardPos(id) {
+  const c = TABLEAU[id];
+  return { x: L.boardX + c.x * L.spacing, y: L.boardY + c.row * L.rowStep };
+}
+function stockPos() { return { x: L.centerX - L.cw - 10, y: L.stockY }; }
+function wastePos() { return { x: L.centerX + 10, y: L.stockY }; }
+window.addEventListener('resize', resize);
+
+/* ================= RENDERING: garden scene ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+const FLOWER_COLORS = ['#e86a92', '#f2b134', '#ffffff', '#b388eb', '#f2784b', '#e84a6f'];
+function drawFlower(x, y, s, color, t) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = '#3e7d46'; ctx.lineWidth = Math.max(1, s * 0.14);
+  ctx.beginPath(); ctx.moveTo(0, s * 1.6);
+  ctx.quadraticCurveTo(Math.sin(t * 0.001 + x) * s * 0.2, s * 0.8, 0, 0); ctx.stroke();
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * s * 0.55, Math.sin(a) * s * 0.55, s * 0.5, s * 0.34, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#f7c948';
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawTree(x, y, s) {
+  ctx.fillStyle = '#7a5230';
+  ctx.fillRect(x - s * 0.07, y - s * 0.7, s * 0.14, s * 0.7);
+  const greens = ['#3e7d46', '#4c9957', '#5cab68'];
+  [[0, -1.15, 0.62], [-0.42, -0.85, 0.45], [0.42, -0.85, 0.45]].forEach((b, i) => {
+    ctx.fillStyle = greens[i];
+    ctx.beginPath(); ctx.arc(x + b[0] * s, y + b[1] * s, b[2] * s, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = '#e86a92';
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.7 + x;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * s * 0.45, y - s * 1.05 + Math.sin(a) * s * 0.35, s * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+/* Owned garden items, drawn along the garden strip. */
+function drawGardenItem(idx, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y);
+  if (idx === 0) {           // seedling bed
+    ctx.fillStyle = '#8a6238'; rr(-s * .8, -s * .18, s * 1.6, s * .3, s * .12); ctx.fill();
+    for (let i = -2; i <= 2; i++) {
+      ctx.strokeStyle = '#4c9957'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(i * s * .3, -s * .15); ctx.lineTo(i * s * .3, -s * .45); ctx.stroke();
+      ctx.fillStyle = '#5cab68';
+      ctx.beginPath(); ctx.ellipse(i * s * .3 - s * .1, -s * .45, s * .13, s * .07, -.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(i * s * .3 + s * .1, -s * .45, s * .13, s * .07, .6, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (idx === 1) {    // tulip rows
+    for (let i = -2; i <= 2; i++)
+      drawFlower(i * s * .34, -s * .55 - (i % 2 ? s * .12 : 0), s * .22, FLOWER_COLORS[(i + 5) % 6], t);
+  } else if (idx === 2) {    // stone path
+    ctx.fillStyle = '#cbbfa5';
+    [[-.5, 0, .34], [0, -.1, .4], [.5, 0, .34], [-.25, .16, .3], [.3, .16, .3]].forEach(p => {
+      ctx.beginPath(); ctx.ellipse(p[0] * s, p[1] * s, p[2] * s, p[2] * s * .55, 0, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (idx === 3) {    // rose arch
+    ctx.strokeStyle = '#6d4c2a'; ctx.lineWidth = s * .1;
+    ctx.beginPath(); ctx.arc(0, 0, s * .75, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s * .75, 0); ctx.lineTo(-s * .75, s * .1);
+    ctx.moveTo(s * .75, 0); ctx.lineTo(s * .75, s * .1); ctx.stroke();
+    for (let i = 0; i <= 6; i++) {
+      const a = Math.PI + (i / 6) * Math.PI;
+      drawFlower(Math.cos(a) * s * .75, Math.sin(a) * s * .75, s * .16, i % 2 ? '#e84a6f' : '#e86a92', t);
+    }
+  } else if (idx === 4) {    // bird bath
+    ctx.fillStyle = '#d9d2bd';
+    ctx.fillRect(-s * .09, -s * .55, s * .18, s * .55);
+    ctx.beginPath(); ctx.ellipse(0, -s * .58, s * .5, s * .16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8fd0e8';
+    ctx.beginPath(); ctx.ellipse(0, -s * .62, s * .42, s * .11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5b8dd9';
+    ctx.beginPath(); ctx.ellipse(s * .18, -s * .78, s * .17, s * .12, -.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * .33, -s * .86, s * .09, 0, Math.PI * 2); ctx.fill();
+  } else if (idx === 5) {    // sunflower corner
+    for (let i = -1; i <= 1; i++) {
+      const fx = i * s * .45, fy = -s * (1.05 - Math.abs(i) * .22);
+      ctx.strokeStyle = '#3e7d46'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx, fy); ctx.stroke();
+      ctx.fillStyle = '#f2b134';
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + t * 0.0002;
+        ctx.beginPath();
+        ctx.ellipse(fx + Math.cos(a) * s * .2, fy + Math.sin(a) * s * .2, s * .15, s * .07, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#7a5230';
+      ctx.beginPath(); ctx.arc(fx, fy, s * .15, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (idx === 6) {    // hedge border
+    ctx.fillStyle = '#2e6b3e';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.arc(i * s * .36, -s * .28, s * .34, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#4c9957';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.arc(i * s * .36 - s * .08, -s * .42, s * .2, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (idx === 7) {    // fountain
+    ctx.fillStyle = '#d9d2bd';
+    ctx.beginPath(); ctx.ellipse(0, -s * .1, s * .85, s * .26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8fd0e8';
+    ctx.beginPath(); ctx.ellipse(0, -s * .16, s * .74, s * .19, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c9c0a4'; ctx.fillRect(-s * .08, -s * .85, s * .16, s * .72);
+    ctx.beginPath(); ctx.ellipse(0, -s * .85, s * .36, s * .12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,200,235,.85)'; ctx.lineWidth = 2.5;
+    for (const d of [-1, 0, 1]) {
+      ctx.beginPath(); ctx.moveTo(0, -s * 1.02);
+      ctx.quadraticCurveTo(d * s * .4, -s * 1.25, d * s * .62, -s * .2); ctx.stroke();
+    }
+    ctx.fillStyle = '#bfe6f5';
+    for (let i = 0; i < 7; i++) {
+      const ph = (t * 0.0012 + i / 7) % 1;
+      ctx.beginPath();
+      ctx.arc((i % 3 - 1) * s * .55 * ph, -s * 1.05 + ph * ph * s * .85, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (idx === 8) {    // koi pond
+    ctx.fillStyle = '#7ec8e3';
+    ctx.beginPath(); ctx.ellipse(0, -s * .05, s * .9, s * .3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5cab68';
+    ctx.beginPath(); ctx.ellipse(-s * .4, -s * .08, s * .22, s * .1, .3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(s * .45, 0, s * .18, s * .09, -.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2784b';
+    const kx = Math.sin(t * 0.0009) * s * .4;
+    ctx.beginPath(); ctx.ellipse(kx, -s * .02, s * .17, s * .07, 0, 0, Math.PI * 2); ctx.fill();
+    drawFlower(-s * .4, -s * .2, s * .13, '#e86a92', t);
+  } else if (idx === 9) {    // gazebo
+    ctx.fillStyle = '#f3e3ae';
+    ctx.fillRect(-s * .7, -s * .08, s * 1.4, s * .12);
+    for (const px of [-.62, -.21, .21, .62]) ctx.fillRect(px * s - 2, -s * .95, 4, s * .9);
+    ctx.fillStyle = '#b8860b';
+    ctx.beginPath();
+    ctx.moveTo(-s * .88, -s * .92); ctx.lineTo(0, -s * 1.5); ctx.lineTo(s * .88, -s * .92);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e86a92';
+    ctx.beginPath(); ctx.arc(0, -s * 1.52, s * .1, 0, Math.PI * 2); ctx.fill();
+    drawFlower(-s * .4, -s * .3, s * .15, '#e84a6f', t);
+    drawFlower(s * .4, -s * .3, s * .15, '#f2b134', t);
+  } else if (idx === 10) {   // glass greenhouse
+    ctx.fillStyle = 'rgba(190,230,220,.75)';
+    rr(-s * .75, -s * .95, s * 1.5, s * .95, s * .08); ctx.fill();
+    ctx.strokeStyle = '#2e6b3e'; ctx.lineWidth = 3;
+    rr(-s * .75, -s * .95, s * 1.5, s * .95, s * .08); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * .75, -s * .95); ctx.lineTo(0, -s * 1.3); ctx.lineTo(s * .75, -s * .95);
+    ctx.moveTo(-s * .25, -s * .95); ctx.lineTo(-s * .25, 0);
+    ctx.moveTo(s * .25, -s * .95); ctx.lineTo(s * .25, 0); ctx.stroke();
+    drawFlower(-s * .45, -s * .35, s * .18, '#e86a92', t);
+    drawFlower(0, -s * .5, s * .2, '#b388eb', t);
+    drawFlower(s * .45, -s * .35, s * .18, '#f2784b', t);
+  } else if (idx === 11) {   // grand garden gate
+    ctx.fillStyle = '#8a6238';
+    ctx.fillRect(-s * .8, -s * 1.15, s * .16, s * 1.15);
+    ctx.fillRect(s * .64, -s * 1.15, s * .16, s * 1.15);
+    ctx.strokeStyle = '#6d4c2a'; ctx.lineWidth = s * .09;
+    ctx.beginPath(); ctx.arc(0, -s * .55, s * .72, Math.PI, 0); ctx.stroke();
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI + (i / 8) * Math.PI;
+      drawFlower(Math.cos(a) * s * .72, -s * .55 + Math.sin(a) * s * .72, s * .15,
+                 FLOWER_COLORS[i % 6], t);
+    }
+    ctx.fillStyle = '#c9a94e';
+    ctx.beginPath(); ctx.arc(-s * .72, -s * 1.22, s * .11, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * .72, -s * 1.22, s * .11, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawScene(t) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#fdf3d0');
+  sky.addColorStop(0.45, '#e8f3cf');
+  sky.addColorStop(1, '#b9dc9e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // sun with soft rays
+  const sunX = W * 0.86, sunY = H * 0.13;
+  ctx.fillStyle = 'rgba(247,201,72,.35)';
+  ctx.beginPath(); ctx.arc(sunX, sunY, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f7c948';
+  ctx.beginPath(); ctx.arc(sunX, sunY, 30, 0, Math.PI * 2); ctx.fill();
+  // distant hills + trees
+  ctx.fillStyle = '#a8d18c';
+  ctx.beginPath(); ctx.ellipse(W * 0.15, H * 0.62, W * 0.55, H * 0.22, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#93c576';
+  ctx.beginPath(); ctx.ellipse(W * 0.9, H * 0.66, W * 0.5, H * 0.2, 0, Math.PI, 0); ctx.fill();
+  drawTree(W * 0.06, H * 0.6, clamp(H * 0.16, 60, 130));
+  drawTree(W * 0.95, H * 0.62, clamp(H * 0.13, 50, 110));
+  // lawn
+  const lawn = ctx.createLinearGradient(0, H * 0.6, 0, H);
+  lawn.addColorStop(0, '#8fce6e'); lawn.addColorStop(1, '#5da24e');
+  ctx.fillStyle = lawn; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+  // scattered wildflowers (deterministic)
+  const frng = mulberry32(12345);
+  for (let i = 0; i < 42; i++) {
+    const fx = frng() * W, fy = H * 0.64 + frng() * H * 0.32;
+    const s = 3 + frng() * 4;
+    ctx.fillStyle = FLOWER_COLORS[i % 6];
+    ctx.beginPath(); ctx.arc(fx, fy, s * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f7c948';
+    ctx.beginPath(); ctx.arc(fx, fy, s * 0.24, 0, Math.PI * 2); ctx.fill();
+  }
+  // owned garden items along the bottom strip (above toolbar)
+  const n = save.garden;
+  if (n > 0) {
+    const stripY = H - 70;
+    const s = clamp(W / 14, 26, 54);
+    const span = Math.min(W - 30, n * s * 1.9);
+    for (let i = 0; i < n; i++) {
+      const x = W / 2 - span / 2 + (n === 1 ? span / 2 : (i / (n - 1)) * span);
+      drawGardenItem(i, x, stripY, s, t);
+    }
+  }
+}
+
+/* ================= RENDERING: cards ================= */
+function drawCardFace(x, y, w, h, rank, suit, opts) {
+  opts = opts || {};
+  ctx.save();
+  if (opts.glow) { ctx.shadowColor = 'rgba(230,168,23,.95)'; ctx.shadowBlur = 14; }
+  else { ctx.shadowColor = 'rgba(39,68,53,.35)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2; }
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, '#fffdf4'); grad.addColorStop(1, '#fdf0d2');
+  ctx.fillStyle = grad;
+  rr(x, y, w, h, w * 0.13); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = opts.glow ? '#e6a817' : '#c9a94e';
+  ctx.lineWidth = opts.glow ? 2.4 : 1.4;
+  rr(x, y, w, h, w * 0.13); ctx.stroke();
+  const color = isRed(suit) ? '#c0392b' : '#22392a';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const rankFont = Math.max(11, w * 0.34);
+  ctx.font = 'bold ' + rankFont + 'px Georgia, serif';
+  ctx.fillText(RANKS[rank], x + w * 0.24, y + h * 0.16);
+  ctx.font = Math.max(9, w * 0.28) + 'px Georgia, serif';
+  ctx.fillText(SUITS[suit], x + w * 0.24, y + h * 0.34);
+  // center motif
+  if (rank >= 11) { // J/Q/K: laurel ring + letter + crown
+    ctx.strokeStyle = '#c9a94e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.58, w * 0.3, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#b8860b';
+    ctx.font = Math.max(10, w * 0.3) + 'px Georgia, serif';
+    ctx.fillText('♛', x + w / 2, y + h * 0.4);
+    ctx.fillStyle = color;
+    ctx.font = 'bold ' + Math.max(14, w * 0.44) + 'px Georgia, serif';
+    ctx.fillText(RANKS[rank], x + w / 2, y + h * 0.62);
+    ctx.font = Math.max(9, w * 0.26) + 'px Georgia, serif';
+    ctx.fillText(SUITS[suit], x + w / 2, y + h * 0.85);
+  } else if (rank === 1) {
+    ctx.font = Math.max(18, w * 0.72) + 'px Georgia, serif';
+    ctx.fillText(SUITS[suit], x + w / 2, y + h * 0.6);
+    drawFlower(x + w / 2, y + h * 0.86, w * 0.1, '#e86a92', performance.now());
+  } else {
+    ctx.font = Math.max(16, w * 0.58) + 'px Georgia, serif';
+    ctx.fillText(SUITS[suit], x + w / 2, y + h * 0.6);
+  }
+  ctx.restore();
+}
+function drawCardBack(x, y, w, h) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(39,68,53,.35)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2;
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, '#2e6b3e'); grad.addColorStop(1, '#1f4d2c');
+  ctx.fillStyle = grad;
+  rr(x, y, w, h, w * 0.13); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = '#c9a94e'; ctx.lineWidth = 1.6;
+  rr(x + 3, y + 3, w - 6, h - 6, w * 0.1); ctx.stroke();
+  // botanical vine pattern
+  ctx.strokeStyle = 'rgba(201,169,78,.55)'; ctx.lineWidth = 1.3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + w * (0.25 + i * 0.25), y + h * 0.88);
+    ctx.bezierCurveTo(x + w * (0.1 + i * 0.25), y + h * 0.6,
+                      x + w * (0.4 + i * 0.25), y + h * 0.4,
+                      x + w * (0.25 + i * 0.25), y + h * 0.14);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(140,210,150,.7)';
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.ellipse(x + w * (0.25 + i * 0.25) + (k % 2 ? 4 : -4),
+                  y + h * (0.3 + k * 0.22), w * 0.07, w * 0.04, k % 2 ? .6 : -.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  drawFlower(x + w / 2, y + h / 2, w * 0.16, '#e86a92', performance.now());
+  ctx.restore();
+}
+function drawWildCard(x, y, w, h, t) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(232,106,146,.9)'; ctx.shadowBlur = 16;
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, '#fff5f9'); grad.addColorStop(1, '#fbd9e6');
+  ctx.fillStyle = grad;
+  rr(x, y, w, h, w * 0.13); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#d14d7e'; ctx.lineWidth = 2.2;
+  rr(x, y, w, h, w * 0.13); ctx.stroke();
+  drawFlower(x + w / 2, y + h * 0.42, w * 0.3, '#e84a6f', t);
+  ctx.fillStyle = '#a44a72';
+  ctx.font = 'bold ' + Math.max(10, w * 0.26) + 'px Georgia, serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('WILD', x + w / 2, y + h * 0.8);
+  ctx.restore();
+}
+
+function spawnPetals(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 90;
+    anims.petals.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+                        rot: Math.random() * 6.28, vr: (Math.random() - .5) * 8,
+                        s: 4 + Math.random() * 6, color: FLOWER_COLORS[i % 6],
+                        t0: performance.now(), life: 1100 + Math.random() * 700 });
+  }
+}
+
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawScene(t);
+  if (G.deal && G.screen !== 'title') {
+    // soft cream panel behind the board for card readability
+    ctx.fillStyle = 'rgba(255,251,238,.45)';
+    rr(L.boardX - 10, L.boardY - 12, L.boardW + 20,
+       (L.stockY + L.ch) - L.boardY + 24, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(201,169,78,.5)'; ctx.lineWidth = 1.5;
+    rr(L.boardX - 10, L.boardY - 12, L.boardW + 20,
+       (L.stockY + L.ch) - L.boardY + 24, 18); ctx.stroke();
+
+    const plays = new Set(playableIds());
+    // draw peaks first, base row last (base overlaps row above)
+    const order = G.deal.tableau.slice().sort((a, b) => a.row - b.row || a.x - b.x);
+    for (const c of order) {
+      if (G.removed[c.id]) continue;
+      const p = cardPos(c.id);
+      let x = p.x, y = p.y;
+      const shakeT = anims.shakes[c.id];
+      if (shakeT && t - shakeT < 350) x += Math.sin((t - shakeT) / 28) * 4;
+      const playable = plays.has(c.id);
+      if (playable) y -= 3 + Math.sin(t * 0.004 + c.id) * 1.5; // gentle lift
+      const flipT = anims.flips[c.id];
+      const flipScale = (flipT && t - flipT < 320)
+        ? Math.abs(Math.cos(((t - flipT) / 320) * Math.PI)) : 1;
+      ctx.save();
+      if (flipScale < 1) {
+        ctx.translate(x + L.cw / 2, 0); ctx.scale(Math.max(0.08, flipScale), 1);
+        ctx.translate(-(x + L.cw / 2), 0);
+      }
+      if (isFaceUp(c.id)) drawCardFace(x, y, L.cw, L.ch, c.rank, c.suit, { glow: playable });
+      else drawCardBack(x, y, L.cw, L.ch);
+      ctx.restore();
+      if (G.hintId === c.id && t < G.hintUntil) {
+        ctx.strokeStyle = '#e6a817'; ctx.lineWidth = 3.5;
+        const pulse = 3 + Math.sin(t * 0.02) * 2;
+        rr(x - pulse, y - pulse, L.cw + pulse * 2, L.ch + pulse * 2, L.cw * 0.16); ctx.stroke();
+      }
+    }
+    // stock pile
+    const sp = stockPos(), wp = wastePos();
+    if (stockLeft() > 0) {
+      const layers = Math.min(3, stockLeft());
+      for (let i = layers - 1; i >= 0; i--)
+        drawCardBack(sp.x - i * 2.5, sp.y - i * 2.5, L.cw, L.ch);
+      // count badge
+      ctx.fillStyle = '#2e6b3e';
+      ctx.beginPath(); ctx.arc(sp.x + L.cw - 2, sp.y + 2, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c9a94e'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fffbe9';
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(stockLeft()), sp.x + L.cw - 2, sp.y + 3);
+      if (plays.size === 0 && !G.over && !G.wildActive) { // pulse: draw!
+        ctx.strokeStyle = 'rgba(230,168,23,' + (0.55 + Math.sin(t * 0.008) * 0.4) + ')';
+        ctx.lineWidth = 3.5;
+        rr(sp.x - 5, sp.y - 5, L.cw + 10, L.ch + 10, L.cw * 0.16); ctx.stroke();
+      }
+      if (G.hintId === -1 && t < G.hintUntil) {
+        ctx.strokeStyle = '#e6a817'; ctx.lineWidth = 3.5;
+        rr(sp.x - 6, sp.y - 6, L.cw + 12, L.ch + 12, L.cw * 0.16); ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(46,107,62,.5)'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      rr(sp.x, sp.y, L.cw, L.ch, L.cw * 0.13); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(46,107,62,.65)';
+      ctx.font = 'italic ' + Math.max(10, L.cw * 0.24) + 'px Georgia, serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('empty', sp.x + L.cw / 2, sp.y + L.ch / 2);
+    }
+    ctx.fillStyle = '#33543c';
+    ctx.font = 'italic 12px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('stock', sp.x + L.cw / 2, sp.y + L.ch + 12);
+    // waste pile
+    if (G.wildActive) drawWildCard(wp.x, wp.y, L.cw, L.ch, t);
+    else drawCardFace(wp.x, wp.y, L.cw, L.ch, G.wasteRank, G.wasteSuit, { glow: true });
+    ctx.fillStyle = '#33543c';
+    ctx.font = 'italic 12px Georgia, serif';
+    ctx.fillText(G.wildActive ? 'wild — any card!' : 'waste', wp.x + L.cw / 2, wp.y + L.ch + 12);
+    // streak flame beside waste
+    if (G.streak >= 2) {
+      ctx.font = 'bold ' + clamp(L.cw * 0.42, 15, 26) + 'px Georgia, serif';
+      ctx.fillStyle = '#c96a12';
+      ctx.textAlign = 'left';
+      ctx.fillText('🔥×' + G.streak, wp.x + L.cw + 10, wp.y + L.ch * 0.45);
+    }
+    // flying cards
+    anims.fly = anims.fly.filter(f => t - f.t0 < f.dur);
+    for (const f of anims.fly) {
+      const u = clamp((t - f.t0) / f.dur, 0, 1);
+      const e = 1 - (1 - u) * (1 - u);
+      const x = f.x0 + (f.x1 - f.x0) * e;
+      const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 26;
+      drawCardFace(x, y, L.cw, L.ch, f.rank, f.suit, { glow: true });
+    }
+  }
+  // petals
+  anims.petals = anims.petals.filter(p => t - p.t0 < p.life);
+  for (const p of anims.petals) {
+    const dt = 1 / 60;
+    p.vy += 130 * dt; p.vx *= 0.985;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    const alpha = 1 - (t - p.t0) / p.life;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // floating score text
+  anims.floaters = anims.floaters.filter(f => t - f.t0 < 900);
+  for (const f of anims.floaters) {
+    const u = (t - f.t0) / 900;
+    ctx.save();
+    ctx.globalAlpha = 1 - u;
+    ctx.fillStyle = f.color;
+    ctx.font = 'bold 17px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(f.text, f.x, f.y - u * 34);
+    ctx.restore();
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+function showOverlay(id) { $(id).classList.add('show'); }
+function hideOverlay(id) { $(id).classList.remove('show'); }
+function hideAllOverlays() {
+  document.querySelectorAll('.overlay').forEach(el => el.classList.remove('show'));
+}
+function fmtNum(n) { return n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); }
+function refreshHud() {
+  $('hudLevel').textContent = G.mode === 'daily' && G.screen !== 'title' ? '☀ Daily' : 'Lv ' + G.level;
+  $('hudSeeds').textContent = '🌱 ' + fmtNum(save.seeds);
+  $('hudScore').textContent = '★ ' + G.score;
+  $('hudStreak').textContent = '🔥 ×' + G.streak;
+  $('btnMusic').classList.toggle('off', !save.musicOn || save.muted);
+  $('btnSfx').classList.toggle('off', !save.sfxOn || save.muted);
+  $('btnUndo').disabled = !G.history.length || G.screen === 'title';
+  $('btnWild').textContent = save.wilds > 0 ? '🌸 Wild ×' + save.wilds : '🌸 Wild +🎬';
+  const gb = $('goalBar');
+  if (G.deal && G.screen !== 'title') {
+    const p = G.deal.params;
+    let progress = '';
+    if (p.goalType === 'score') progress = ' (' + G.score + '/' + p.goalTarget + ')';
+    if (p.goalType === 'streak') progress = ' (best ×' + G.bestStreak + ')';
+    if (p.goalType === 'peaks') progress = ' (' + G.peaksCleared + '/3)';
+    gb.textContent = p.goalText + progress + (goalMet() ? ' ✓' : '');
+  } else gb.textContent = '';
+}
+function refreshTitle() {
+  $('titleStats').textContent = '🌱 ' + save.seeds + ' seeds · 🌸 ' + save.wilds +
+    ' wild' + (save.wilds === 1 ? '' : 's') + ' · 🏡 garden ' + save.garden + '/12' +
+    (save.dailyStreak > 0 ? ' · ☀ streak 🔥 ' + save.dailyStreak : '');
+  $('btnPlay').textContent = '▶ Play Level ' + save.level;
+  $('btnDaily').textContent = save.dailyDone === todayStr()
+    ? '☀ Daily Deal ✓ (streak 🔥 ' + save.dailyStreak + ')'
+    : '☀ Daily Deal' + (save.dailyStreak > 0 ? ' (streak 🔥 ' + save.dailyStreak + ')' : '');
+  refreshHud();
+}
+function refreshGarden() {
+  $('gardenSeeds').textContent = '🌱 ' + save.seeds + ' seeds · ' + save.garden + '/12 planted';
+  const list = $('gardenList');
+  list.innerHTML = GARDEN_ITEMS.map((item, i) => {
+    const cls = i < save.garden ? 'grow owned' : (i === save.garden ? 'grow next' : 'grow');
+    const right = i < save.garden ? '✓ planted' : '🌱 ' + item.cost;
+    return '<div class="' + cls + '"><span>' + item.icon + ' ' + item.name +
+           '</span><span class="cost">' + right + '</span></div>';
+  }).join('');
+  const btn = $('btnBuyGarden');
+  if (save.garden >= GARDEN_ITEMS.length) {
+    btn.textContent = '🌸 Your garden is complete!';
+    btn.disabled = true;
+  } else {
+    const item = GARDEN_ITEMS[save.garden];
+    btn.textContent = 'Plant ' + item.icon + ' ' + item.name + ' — 🌱 ' + item.cost;
+    btn.disabled = save.seeds < item.cost;
+  }
+}
+function refreshStuckButtons() {
+  $('btnStuckWild').textContent = save.wilds > 0
+    ? '🌸 Use a Wild (×' + save.wilds + ')'
+    : '🎬 Watch ad: get a Wild';
+  $('btnStuckUndo').disabled = !G.history.length;
+}
+function refreshPause() {
+  $('btnPauseMusic').textContent = '♫ Music: ' + (save.musicOn ? 'On' : 'Off');
+  $('btnPauseSfx').textContent = '♪ Sound: ' + (save.sfxOn ? 'On' : 'Off');
+  $('btnPauseMute').textContent = save.muted ? '🔇 Mute all: On' : '🔊 Mute all: Off';
+}
+function toTitle() {
+  G.screen = 'title';
+  CG.gameplayStop();
+  hideAllOverlays();
+  refreshTitle();
+  showOverlay('titleOverlay');
+}
+function pauseGame() {
+  if (G.screen !== 'playing') return;
+  G.screen = 'paused';
+  CG.gameplayStop();
+  refreshPause();
+  showOverlay('pauseOverlay');
+}
+function resumeGame() {
+  if (G.screen !== 'paused') return;
+  G.screen = 'playing';
+  hideAllOverlays();
+  CG.gameplayStart();
+}
+
+/* input: hit-test topmost card first (base row drawn last) */
+function hitTest(mx, my) {
+  if (!G.deal) return null;
+  const sp = stockPos();
+  if (mx >= sp.x - 4 && mx <= sp.x + L.cw + 4 && my >= sp.y - 4 && my <= sp.y + L.ch + 4)
+    return { kind: 'stock' };
+  const wp = wastePos();
+  if (mx >= wp.x && mx <= wp.x + L.cw && my >= wp.y && my <= wp.y + L.ch)
+    return { kind: 'waste' };
+  const order = G.deal.tableau.slice().sort((a, b) => b.row - a.row || b.x - a.x);
+  for (const c of order) {
+    if (G.removed[c.id]) continue;
+    const p = cardPos(c.id);
+    if (mx >= p.x && mx <= p.x + L.cw && my >= p.y && my <= p.y + L.ch)
+      return { kind: 'card', id: c.id };
+  }
+  return null;
+}
+canvas.addEventListener('pointerdown', e => {
+  Sound.ensure();
+  if (G.screen !== 'playing' || G.over) return;
+  const hit = hitTest(e.clientX - VIEW_OX, e.clientY - VIEW_OY);
+  if (!hit) return;
+  if (hit.kind === 'card') tapCard(hit.id);
+  else if (hit.kind === 'stock') drawStock();
+  else if (hit.kind === 'waste') hint();
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'Escape') {
+    if (G.screen === 'playing') pauseGame();
+    else if (G.screen === 'paused') resumeGame();
+  }
+  else if (e.key.toLowerCase() === 'd' && G.screen === 'playing') drawStock();
+  else if (e.key.toLowerCase() === 'h' && G.screen === 'playing') hint();
+  else if (e.key.toLowerCase() === 'm') toggleMute();
+});
+function toggleMusic() {
+  save.musicOn = !save.musicOn; persist();
+  Sound.ensure(); Music.refresh(); refreshHud(); refreshPause();
+}
+function toggleSfx() {
+  save.sfxOn = !save.sfxOn; persist(); refreshHud(); refreshPause();
+  if (save.sfxOn) { Sound.ensure(); Sound.click(); }
+}
+function toggleMute() {
+  save.muted = !save.muted; persist();
+  Music.refresh(); refreshHud(); refreshPause();
+}
+
+/* wire buttons (every tap also unlocks audio) */
+function wire(id, fn) {
+  $(id).addEventListener('click', () => { Sound.ensure(); fn(); });
+}
+wire('btnPlay', () => { Sound.click(); startLevel(save.level); });
+wire('btnDaily', () => { Sound.click(); startDaily(); });
+wire('btnGarden', () => { Sound.click(); refreshGarden(); showOverlay('gardenOverlay'); });
+wire('btnHow', () => { Sound.click(); showOverlay('howOverlay'); });
+wire('btnHowClose', () => { Sound.click(); hideOverlay('howOverlay'); });
+wire('btnGardenClose', () => { Sound.click(); hideOverlay('gardenOverlay'); refreshTitle(); });
+wire('btnBuyGarden', () => { if (!buyGarden()) toast('Not enough seeds yet 🌱'); });
+wire('btnPause', () => pauseGame());
+wire('btnResume', () => { Sound.click(); resumeGame(); });
+wire('btnPauseRestart', () => restartDeal());
+wire('btnPauseRedeal', () => startLevel(G.level));
+wire('btnPauseMusic', toggleMusic);
+wire('btnPauseSfx', toggleSfx);
+wire('btnPauseMute', toggleMute);
+wire('btnPauseMenu', () => { Sound.click(); toTitle(); });
+wire('btnMusic', toggleMusic);
+wire('btnSfx', toggleSfx);
+wire('btnUndo', () => undo());
+wire('btnHint', () => hint());
+wire('btnWild', () => wildButton());
+wire('btnRestart', () => { if (G.deal && G.screen === 'playing') restartDeal(); });
+wire('btnMenu', () => { Sound.click(); toTitle(); });
+wire('btnDouble', () => doubleSeeds());
+wire('btnNext', async () => {
+  Sound.click();
+  hideAllOverlays();
+  if (G.mode === 'daily') { startLevel(save.level); return; }
+  await CG.midgame();                    // midgame ad: Next Level only
+  startLevel(G.level + 1);
+});
+wire('btnReplay', () => { Sound.click(); restartDeal(); });
+wire('btnWinMenu', () => { Sound.click(); toTitle(); });
+wire('btnStuckUndo', () => undo());
+wire('btnStuckWild', () => wildButton());
+wire('btnStuckRestart', () => restartDeal());
+wire('btnStuckClose', () => { Sound.click(); hideOverlay('stuckOverlay'); G.stuckShown = false; });
+
+/* ================= INIT ================= */
+resize();
+G.level = save.level;
+refreshTitle();
+showOverlay('titleOverlay');
+requestAnimationFrame(draw);
+CG.init(); // async, non-blocking; hooks no-op locally
+
+/* test hooks (harmless in production) */
+window.__GT = { generateDeal, solveDeal, levelParams, adjacent, dailySeed, todayStr,
+                G, startLevel, startDaily, restartDeal, tapCard, drawStock, undo,
+                useWild, wildButton, hint, buyGarden, playableIds, isFaceUp,
+                stockLeft, goalMet, hitTest, cardPos, stockPos, wastePos,
+                hudWidth, resize, toTitle, pauseGame, resumeGame,
+                layout: () => ({ W, H, ox: VIEW_OX, oy: VIEW_OY, L }),
+                save: () => save, GARDEN_ITEMS, TABLEAU };
+</script>
+</body>
+</html>

@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Steam Pipes: Plumber's Puzzle</title>
+<!-- CRAZYGAMES SDK v3 : isolated, swappable block. Remove/replace this one
+     script tag (and the CG object below) to port to another portal. -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#05262c;
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    user-select:none; -webkit-user-select:none; color:#f3e5c3; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
+  .hidden { display:none !important; }
+
+  /* ---------- HUD (one row, fits 360px) ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; height:54px; z-index:10;
+    display:flex; align-items:center; gap:5px; padding:6px 8px; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
+  .pill { background:linear-gradient(180deg,#13454e,#0b323a); border:2px solid #c9973f;
+    border-radius:999px; padding:5px 10px; font-weight:bold; color:#f3e5c3; font-size:14px;
+    box-shadow:0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,150,.35);
+    display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  #goalPill { flex:1 1 auto; justify-content:center; min-width:0; overflow:hidden; }
+  .ico { color:#e8b45a; }
+  .iconBtn { width:38px; height:38px; border-radius:50%; border:2px solid #c9973f; flex:none;
+    background:radial-gradient(circle at 35% 30%,#1a5560,#0b323a); color:#f3e5c3;
+    font-size:17px; font-weight:bold; cursor:pointer;
+    box-shadow:0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,150,.4);
+    display:flex; align-items:center; justify-content:center; font-family:inherit; }
+  .iconBtn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+  .iconBtn.off { opacity:.45; }
+
+  /* ---------- Toolbar ---------- */
+  #toolbar { position:fixed; bottom:0; left:0; right:0; height:70px; z-index:10;
+    display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 10px;
+    pointer-events:none; }
+  .toolBtn { pointer-events:auto; flex:1 1 0; max-width:150px; height:52px; border-radius:14px;
+    border:2px solid #c9973f; color:#f3e5c3; font-family:inherit; font-size:15px; font-weight:bold;
+    background:linear-gradient(180deg,#17505a,#0d3840); cursor:pointer;
+    box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,150,.35);
+    display:flex; align-items:center; justify-content:center; gap:6px; }
+  .toolBtn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.45); }
+  .toolBtn:disabled { opacity:.4; cursor:default; }
+  .toolBtn .cnt { background:#d97b4f; color:#fff8ea; border-radius:999px; padding:1px 8px; font-size:13px; }
+
+  /* ---------- Overlays / panels ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(3,22,26,.55); padding:12px; }
+  .panel { background:linear-gradient(180deg,#11434d,#0a2e35); border:3px solid #c9973f; border-radius:22px;
+    box-shadow:0 10px 0 rgba(0,0,0,.4), 0 24px 50px rgba(0,0,0,.5),
+      inset 0 1px 0 rgba(255,220,150,.35);
+    padding:22px 24px; text-align:center; max-width:520px; width:100%; max-height:92vh; overflow-y:auto;
+    color:#f3e5c3; animation:pop .28s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .panel h1 { font-family:Georgia,"Times New Roman",serif; font-size:42px; line-height:1.02;
+    letter-spacing:1px; color:#e8b45a; text-shadow:0 3px 0 #6e4a12, 0 5px 12px rgba(0,0,0,.5);
+    margin-bottom:2px; }
+  .panel h2 { font-family:Georgia,serif; font-size:30px; color:#e8b45a; margin-bottom:8px;
+    text-shadow:0 2px 0 #6e4a12; }
+  .panel .sub { font-size:16px; color:#9fd8cb; font-weight:bold; letter-spacing:2px;
+    text-transform:uppercase; margin-bottom:14px; }
+  .panel p { font-size:15px; line-height:1.45; margin-bottom:12px; color:#e9dcbc; }
+  .bigBtn { display:block; width:100%; margin:9px 0; padding:14px 16px; border-radius:16px;
+    border:2px solid #e8b45a; cursor:pointer; font-family:inherit; font-size:18px; font-weight:bold;
+    color:#2c1c05; background:linear-gradient(180deg,#f0c46a,#c9973f);
+    box-shadow:0 4px 0 #6e4a12, inset 0 1px 0 rgba(255,255,255,.5); }
+  .bigBtn:active { transform:translateY(2px); box-shadow:0 2px 0 #6e4a12; }
+  .bigBtn.alt { background:linear-gradient(180deg,#1a5560,#0d3840); color:#f3e5c3;
+    border-color:#c9973f; box-shadow:0 4px 0 rgba(0,0,0,.45); }
+  .bigBtn:disabled { opacity:.45; cursor:default; }
+  .rowBtns { display:flex; gap:8px; } .rowBtns .bigBtn { flex:1; }
+  .lvlPick { display:flex; align-items:center; justify-content:center; gap:14px; margin:6px 0 2px;
+    font-weight:bold; font-size:17px; }
+  .lvlPick button { width:38px; height:38px; border-radius:50%; border:2px solid #c9973f;
+    background:#0d3840; color:#f3e5c3; font-size:18px; cursor:pointer; font-family:inherit; }
+  .stars { font-size:44px; letter-spacing:6px; color:#5a6b66; margin:4px 0; }
+  .stars .on { color:#f0c46a; text-shadow:0 0 14px rgba(240,196,106,.8); }
+  .rewardLine { font-size:18px; font-weight:bold; margin:6px 0 12px; }
+  .shopGrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; text-align:left; }
+  .shopItem { border:2px solid #2a6a72; border-radius:14px; padding:9px 11px;
+    background:rgba(255,240,200,.05); font-size:14px; }
+  .shopItem.owned { border-color:#c9973f; background:rgba(240,196,106,.12); }
+  .shopItem b { display:block; font-size:15px; color:#f3e5c3; }
+  .shopItem span { color:#9fd8cb; font-size:13px; }
+  .shopItem button { margin-top:6px; width:100%; padding:7px; border-radius:10px; cursor:pointer;
+    border:2px solid #e8b45a; background:linear-gradient(180deg,#f0c46a,#c9973f);
+    color:#2c1c05; font-weight:bold; font-family:inherit; font-size:14px; }
+  .shopItem button:disabled { opacity:.45; cursor:default; }
+  #workshopCanvas { width:100%; height:170px; display:block; border:2px solid #2a6a72;
+    border-radius:14px; background:#07272e; }
+  .tiny { font-size:13px; color:#9fd8cb; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <button class="iconBtn" id="menuBtn" title="Menu">☰</button>
+  <div class="pill" id="levelPill">Lv 1</div>
+  <div class="pill" id="goalPill">⚙ <span id="goalText">Connect the boiler!</span></div>
+  <div class="pill"><span class="ico">●</span><span id="coinText">0</span></div>
+  <div class="pill"><span class="ico">⚙</span><span id="gearText">0</span></div>
+  <button class="iconBtn" id="musicBtn" title="Music">♫</button>
+  <button class="iconBtn" id="sfxBtn" title="Sound">♪</button>
+</div>
+
+<div id="toolbar" class="hidden">
+  <button class="toolBtn" id="undoBtn">↩ Undo</button>
+  <button class="toolBtn" id="hintBtn">💡 Hint</button>
+  <button class="toolBtn" id="fixBtn">🔧 Fix <span class="cnt" id="fixCnt">5</span></button>
+  <button class="toolBtn" id="restartBtn">⟳ Restart</button>
+</div>
+
+<div class="overlay" id="menuOverlay">
+  <div class="panel">
+    <h1>STEAM PIPES</h1>
+    <div class="sub">Plumber's Puzzle</div>
+    <p>Tap a brass pipe to rotate it. Route steam from the boiler to every
+       drain — no timers, no lives, just clockwork logic.</p>
+    <div class="lvlPick">
+      <button id="lvlPrev">◀</button><span id="lvlLabel">Level 1</span><button id="lvlNext">▶</button>
+    </div>
+    <button class="bigBtn" id="playBtn">▶&nbsp; Play</button>
+    <button class="bigBtn alt" id="dailyBtn">📅 Daily Puzzle</button>
+    <div class="rowBtns">
+      <button class="bigBtn alt" id="workshopBtn">⚙ Workshop</button>
+      <button class="bigBtn alt" id="helpBtn">? How to Play</button>
+    </div>
+    <p class="tiny" id="menuStats"></p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winOverlay">
+  <div class="panel">
+    <h2 id="winTitle">Full Pressure!</h2>
+    <div class="stars" id="winStars"></div>
+    <p id="winText"></p>
+    <div class="rewardLine" id="winReward"></div>
+    <button class="bigBtn" id="nextBtn">Next Level ▶</button>
+    <div class="rowBtns">
+      <button class="bigBtn alt" id="doubleBtn">📺 Double Reward</button>
+      <button class="bigBtn alt" id="winMenuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="workshopOverlay">
+  <div class="panel">
+    <h2>⚙ The Workshop</h2>
+    <p>Spend gears earned from puzzles to furnish your steampunk workshop,
+       all the way up to the Grand Airship.</p>
+    <canvas id="workshopCanvas" width="920" height="340"></canvas>
+    <div class="rewardLine">⚙ <span id="wsGears">0</span> gears &nbsp;·&nbsp; ● <span id="wsCoins">0</span> coins</div>
+    <button class="bigBtn alt" id="buyFixBtn">Buy 3 🔧 Fix charges — 60 ●</button>
+    <button class="bigBtn alt" id="freeCoinsBtn">📺 Free +80 ● coins</button>
+    <div class="shopGrid" id="shopGrid"></div>
+    <button class="bigBtn" id="wsCloseBtn" style="margin-top:14px">Back</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="helpOverlay">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <p>🖱️ <b>Tap / click</b> a pipe to rotate it 90°. Right-click rotates the other way.</p>
+    <p>🔥 Connect the <b>boiler</b> to every <b>drain</b>. Pipes carrying steam glow teal —
+       watch the pressure gauge climb as you get closer.</p>
+    <p>⭐ Finish in few moves to earn 3 stars. Undo, hints and restarts are always free.
+       🔧 Fix charges auto-rotate one wrong pipe for you.</p>
+    <p>⚙ Earn gears and coins to build your workshop, and solve the
+       <b>Daily Puzzle</b> to keep your streak alive.</p>
+    <button class="bigBtn" id="helpCloseBtn">Got It!</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/*LOGIC-START*/
+/* ================= PURE PUZZLE LOGIC (no DOM — unit-tested in Node) =================
+   Directions: 0=N 1=E 2=S 3=W. A pipe's openings are a 4-bit mask (bit d).
+   Generation: a randomized depth-first spanning tree over the whole grid.
+   Every tile's type/rotation is derived from its tree neighbours, so the
+   tree rotations are always a valid solution (source reaches every drain).
+   Off-path branches act as decoys. Rotations are then scrambled and verified
+   with a BFS connectivity solver: solution must connect, scramble must not. */
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+const TYPE_MASK = { cap:1, straight:5, elbow:3, tee:7, cross:15 }; // rot 0 masks
+function rotMask(mask, r) { r = ((r % 4) + 4) % 4; return ((mask << r) | (mask >> (4 - r))) & 15; }
+function tileMask(type, rot) { return rotMask(TYPE_MASK[type], rot); }
+function typeFromMask(mask) {
+  for (const t in TYPE_MASK) for (let r = 0; r < 4; r++)
+    if (rotMask(TYPE_MASK[t], r) === mask) return { type: t, rot: r };
+  return { type: 'cross', rot: 0 };
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function levelConfig(level) {
+  const size = Math.min(8, 5 + Math.floor((level - 1) / 4));   // 5x5 -> 8x8
+  const drains = level >= 15 ? 3 : level >= 7 ? 2 : 1;
+  return { w: size, h: size, drains };
+}
+/* BFS from source over mutually-open pipe joints. rotOf(tile) picks rotation. */
+function bfsConnected(tiles, w, h, source, rotOf) {
+  const seen = new Set([source]), q = [source], dist = { [source]: 0 };
+  while (q.length) {
+    const i = q.shift(), x = i % w, y = (i / w) | 0;
+    const m = tileMask(tiles[i].type, rotOf(tiles[i]));
+    for (let d = 0; d < 4; d++) {
+      if (!(m & (1 << d))) continue;
+      const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const j = ny * w + nx;
+      if (seen.has(j)) continue;
+      const nm = tileMask(tiles[j].type, rotOf(tiles[j]));
+      if (nm & (1 << ((d + 2) % 4))) { seen.add(j); dist[j] = dist[i] + 1; q.push(j); }
+    }
+  }
+  return { seen, dist };
+}
+function isSolvedState(tiles, w, h, source, drains, rotOf) {
+  const { seen } = bfsConnected(tiles, w, h, source, rotOf);
+  return drains.every(d => seen.has(d));
+}
+function genLevel(level, seed) {
+  const cfg = (level === 'daily') ? { w: 7, h: 7, drains: 2 } : levelConfig(level);
+  const { w, h } = cfg, N = w * h;
+  const rng = mulberry32(typeof seed === 'string' ? hashSeed(seed) : (seed >>> 0));
+  const ri = n => Math.floor(rng() * n);
+  const source = ri(h) * w;                                   // left edge
+  // drains: right edge first, then top/bottom edges, all far from source
+  const drainPool = [];
+  for (let y = 0; y < h; y++) drainPool.push(y * w + (w - 1));
+  for (let x = 2; x < w; x++) { drainPool.push(x); drainPool.push((h - 1) * w + x); }
+  const drains = [];
+  const pool = drainPool.filter(i => i !== source)
+    .sort(() => rng() - 0.5);
+  for (const i of pool) {
+    if (drains.length >= cfg.drains) break;
+    const ix = i % w, iy = (i / w) | 0;
+    if (drains.every(d => Math.abs(d % w - ix) + Math.abs(((d / w) | 0) - iy) >= 3)) drains.push(i);
+  }
+  while (drains.length < cfg.drains) drains.push(pool[drains.length]);
+  // randomized DFS spanning tree from source
+  const adj = Array.from({ length: N }, () => new Set());
+  const visited = new Set([source]), stack = [source];
+  while (stack.length) {
+    const i = stack[stack.length - 1], x = i % w, y = (i / w) | 0;
+    const opts = [];
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const j = ny * w + nx;
+      if (!visited.has(j)) opts.push([j, d]);
+    }
+    if (!opts.length) { stack.pop(); continue; }
+    const [j, d] = opts[ri(opts.length)];
+    adj[i].add(d); adj[j].add((d + 2) % 4);
+    visited.add(j); stack.push(j);
+  }
+  // later levels: splice in a few loop edges (extra openings on both tiles).
+  // The tree solution still connects; loops just add tees/crosses and
+  // alternate routes through the decoys.
+  const loops = level === 'daily' ? 4 : level >= 4 ? Math.min(6, cfg.w - 1) : 0;
+  for (let k = 0; k < loops; k++) {
+    const i = ri(N), x = i % w, y = (i / w) | 0, d = ri(4);
+    const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+    const j = ny * w + nx;
+    adj[i].add(d); adj[j].add((d + 2) % 4);
+  }
+  const tiles = [];
+  for (let i = 0; i < N; i++) {
+    let mask = 0; adj[i].forEach(d => mask |= (1 << d));
+    const { type, rot } = typeFromMask(mask);
+    tiles.push({ type, solRot: rot, rot, fixed: false,
+      kind: i === source ? 'source' : drains.includes(i) ? 'drain' : 'pipe', onPath: false });
+  }
+  tiles[source].fixed = true;
+  drains.forEach(d => tiles[d].fixed = true);
+  // mark solution path tiles (tree BFS parent chain source -> each drain)
+  const parent = { [source]: -1 }, q = [source];
+  while (q.length) {
+    const i = q.shift(), x = i % w, y = (i / w) | 0;
+    adj[i].forEach(d => {
+      const j = (y + DIRS[d][1]) * w + (x + DIRS[d][0]);
+      if (!(j in parent)) { parent[j] = i; q.push(j); }
+    });
+  }
+  drains.forEach(d => { let i = d; while (i !== -1) { tiles[i].onPath = true; i = parent[i]; } });
+  // verify solution with solver (must hold by construction)
+  if (!isSolvedState(tiles, w, h, source, drains, t => t.solRot))
+    throw new Error('generator produced unsolvable level');
+  // scramble: not already solved, most path tiles wrong
+  const pathTiles = tiles.filter(t => t.onPath && !t.fixed);
+  const equiv = t => tileMask(t.type, t.rot) === tileMask(t.type, t.solRot);
+  let best = null, bestScore = -1;
+  for (let attempt = 0; attempt < 300; attempt++) {
+    tiles.forEach(t => { if (!t.fixed) t.rot = ri(4); });
+    if (isSolvedState(tiles, w, h, source, drains, t => t.rot)) continue;
+    const wrong = pathTiles.filter(t => !equiv(t)).length;
+    const score = pathTiles.length ? wrong / pathTiles.length : 1;
+    if (score > bestScore) { bestScore = score; best = tiles.map(t => t.rot); }
+    if (score >= 0.6) break;
+  }
+  if (best) tiles.forEach((t, i) => t.rot = best[i]);
+  else { // pathological fallback: twist one path tile away from solution
+    tiles.forEach(t => t.rot = t.solRot);
+    const t = pathTiles.find(t => t.type !== 'cross') || pathTiles[0];
+    if (t) t.rot = (t.solRot + 1) % 4;
+  }
+  // par: minimum rotations (either direction) to fix every path tile
+  let par = 0;
+  pathTiles.forEach(t => {
+    let m = 4;
+    for (let r = 0; r < 4; r++) if (tileMask(t.type, r) === tileMask(t.type, t.solRot))
+      m = Math.min(m, Math.min((r - t.rot + 4) % 4, (t.rot - r + 4) % 4));
+    par += m;
+  });
+  return { w, h, tiles, source, drains, par: Math.max(par, 1), level };
+}
+/*LOGIC-END*/
+
+/* ================= SAVE ================= */
+const SAVE_KEY = 'steam-pipes-save-v1';
+function defaultSave() {
+  return { level: 1, unlocked: 1, coins: 40, gears: 0, fixCharges: 5,
+    workshop: [], stars: {}, muted: false, musicOff: false,
+    dailyLast: '', dailyStreak: 0, dailyDone: '' };
+}
+let save = defaultSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+} catch (e) {}
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  try { if (CG.ready && CG.sdk.data) CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+}
+
+/* ================= CRAZYGAMES SDK (isolated, swappable; no-op locally) ================= */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try { // adopt cloud save only if local save is brand new
+        if (s.data && save.level === 1 && save.gears === 0 && !save.workshop.length) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); refreshMenu(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled */ }
+  },
+  gameplayStart() { // only ever called when a level is actually being played
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  midgame() { // natural break (Next Level). No-op without SDK; SDK caps frequency.
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true), adFinished: finish, adError: finish });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000);
+    });
+  },
+  rewarded() { // resolves true if reward earned; granted directly in local play
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true), adError: () => finish(false) });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= SOUND: clockwork SFX + music-box loop (WebAudio, no assets) ================= */
+const Sound = {
+  ctx: null, master: null, adMuted: false,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); Music.maybeStart(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  tone(freq, dur, type, vol, delay, slideTo) {
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.25, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  noise(dur, vol, delay, freq) { // steam hiss / metallic scrape
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const len = Math.max(1, (this.ctx.sampleRate * dur) | 0);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.value = freq || 3000; f.Q.value = 0.8;
+    const g = this.ctx.createGain(); g.gain.value = vol || 0.15;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  click() { this.tone(720, 0.06, 'triangle', 0.15); this.noise(0.03, 0.05, 0, 5000); },
+  clank(step) { // metallic rotate clank, pitch rises with connected pipes
+    const base = 300 * Math.pow(1.059, Math.min(step || 0, 18));
+    this.tone(base, 0.16, 'square', 0.07);
+    this.tone(base * 2.76, 0.1, 'triangle', 0.12);
+    this.tone(base * 5.4, 0.05, 'sine', 0.06);
+    this.noise(0.05, 0.08, 0, 4200);
+  },
+  tick(high) { this.noise(0.025, 0.05, 0, high ? 6500 : 4800); },
+  hiss() { this.noise(0.7, 0.16, 0, 2600); },
+  error() { this.tone(150, 0.18, 'square', 0.09, 0, 110); },
+  buy() { [660, 880, 1320].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.16, i * 0.07)); },
+  win() {
+    this.hiss();
+    [440, 523.25, 659.25, 880, 1046.5].forEach((f, i) => {
+      this.tone(f, 0.5, 'triangle', 0.2, 0.08 + i * 0.11);
+      this.tone(f * 2, 0.3, 'sine', 0.07, 0.08 + i * 0.11);
+    });
+    this.clank(12);
+  },
+};
+const Music = { // A-minor music box over a tick-tock clockwork pulse
+  timer: null, step: 0, nextTime: 0,
+  melody: [440,0,523.25,0,659.25,0,523.25,0, 392,0,493.88,0,587.33,0,493.88,0,
+           349.23,0,440,0,523.25,0,440,0, 329.63,0,392,0,440,0,0,0],
+  bass:   [110,0,0,0,0,0,164.81,0, 98,0,0,0,0,0,146.83,0,
+           87.31,0,0,0,0,0,130.81,0, 82.41,0,0,0,110,0,0,0],
+  maybeStart() {
+    if (!Sound.ctx || save.musicOff || this.timer || document.hidden) return;
+    this.step = 0; this.nextTime = Sound.ctx.currentTime + 0.1;
+    this.timer = setInterval(() => this.schedule(), 90);
+  },
+  refresh() {
+    if (save.musicOff || Sound.adMuted || document.hidden) {
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    } else this.maybeStart();
+  },
+  schedule() {
+    if (!Sound.ctx) return;
+    const spb = 0.31; // seconds per eighth-note step
+    while (this.nextTime < Sound.ctx.currentTime + 0.25) {
+      const delay = Math.max(0, this.nextTime - Sound.ctx.currentTime);
+      const m = this.melody[this.step % 32], b = this.bass[this.step % 32];
+      if (!Sound.adMuted) {
+        if (m) { Sound.tone(m, 0.55, 'sine', 0.11, delay); Sound.tone(m * 3, 0.18, 'sine', 0.025, delay); }
+        if (b) Sound.tone(b, 0.7, 'triangle', 0.1, delay);
+        if (this.step % 2 === 0) Sound.tick(this.step % 4 === 0);
+      }
+      this.step++; this.nextTime += spb;
+    }
+  },
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    Music.refresh();
+    if (Sound.ctx) Sound.ctx.suspend().catch(() => {});
+  } else {
+    if (Sound.ctx) Sound.ctx.resume().catch(() => {});
+    Music.refresh();
+  }
+});
+
+/* ================= WORKSHOP META (12 decorations) ================= */
+const WORKSHOP = [
+  { id: 'gauge',    name: 'Brass Pressure Gauge', cost: 20,  blurb: 'Always pointing at "nearly there".' },
+  { id: 'kettle',   name: 'Copper Kettle',        cost: 35,  blurb: 'Tea, powered by spare steam.' },
+  { id: 'valve',    name: 'Valve Wheel Wall',     cost: 50,  blurb: 'Every plumber needs a trophy wall.' },
+  { id: 'boiler',   name: 'Riveted Boiler',       cost: 80,  blurb: 'The heart of the workshop.' },
+  { id: 'owl',      name: 'Clockwork Owl',        cost: 120, blurb: 'Hoots on the hour. Mostly.' },
+  { id: 'organ',    name: 'Pipe Organ',           cost: 170, blurb: 'Plays itself when pressure is high.' },
+  { id: 'arm',      name: 'Robot Arm',            cost: 240, blurb: 'Holds the wrench. Judges silently.' },
+  { id: 'coil',     name: 'Tesla Coil',           cost: 320, blurb: 'Do not lick the lightning.' },
+  { id: 'train',    name: 'Steam Locomotive',     cost: 430, blurb: 'A model, but it whistles for real.' },
+  { id: 'tower',    name: 'Grand Clock Tower',    cost: 560, blurb: 'Tells time in three time zones.' },
+  { id: 'sub',      name: 'Brass Submarine',      cost: 720, blurb: 'For plumbing the deep.' },
+  { id: 'airship',  name: 'Grand Airship',        cost: 950, blurb: 'The workshop, but it flies.' },
+];
+/* ================= GAME STATE ================= */
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let VW = 0, VH = 0, DPR = 1;
+const G = {
+  mode: 'menu',           // menu | playing | won
+  level: null, levelNum: 1, isDaily: false, dailyKey: '',
+  moves: 0, undoStack: [], connected: new Set(), dist: {},
+  hintIdx: -1, hintUntil: 0, pressure: 0, pressureShown: 0,
+  particles: [], winAt: 0, reward: null, doubled: false,
+  board: { x: 0, y: 0, cell: 40 }, time: 0,
+};
+function todayKey(offsetDays) {
+  const d = new Date(); d.setDate(d.getDate() + (offsetDays || 0));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+         '-' + String(d.getDate()).padStart(2, '0');
+}
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = VW * DPR; canvas.height = VH * DPR;
+  canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px';
+  layoutBoard();
+}
+window.addEventListener('resize', resize);
+function layoutBoard() {
+  if (!G.level) return;
+  // crop-safe: keep the whole board inside the effective viewport,
+  // clear of the HUD (top) and toolbar (bottom), nothing essential at edges
+  const top = 62, bottom = 78, side = 14;
+  const availW = VW - side * 2, availH = VH - top - bottom;
+  const cell = Math.floor(Math.min(availW / G.level.w, availH / G.level.h));
+  G.board.cell = Math.max(cell, 24);
+  G.board.x = Math.round((VW - G.board.cell * G.level.w) / 2);
+  G.board.y = Math.round(top + (availH - G.board.cell * G.level.h) / 2);
+}
+function startLevel(levelNum, isDaily) {
+  G.isDaily = !!isDaily;
+  G.levelNum = isDaily ? 'daily' : levelNum;
+  G.dailyKey = isDaily ? todayKey(0) : '';
+  const seed = isDaily ? 'daily-' + G.dailyKey
+                       : 'steam-' + levelNum + '-' + (save.stars[levelNum] ? 'replay' : 'first');
+  G.level = genLevel(G.levelNum, seed);
+  G.level.tiles.forEach(t => { t.disp = t.rot; t.from = t.rot; t.animT = 1; });
+  G.moves = 0; G.undoStack = []; G.hintIdx = -1; G.doubled = false; G.reward = null;
+  G.mode = 'playing';
+  layoutBoard(); updateConnected(); refreshHUD();
+  $('menuOverlay').classList.add('hidden');
+  $('winOverlay').classList.add('hidden');
+  $('workshopOverlay').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('toolbar').classList.remove('hidden');
+  CG.gameplayStart();
+}
+function updateConnected() {
+  if (!G.level) return;
+  const r = bfsConnected(G.level.tiles, G.level.w, G.level.h, G.level.source, t => t.rot);
+  G.connected = r.seen; G.dist = r.dist;
+  const path = G.level.tiles.filter(t => t.onPath);
+  const lit = path.filter((t, i) => G.connected.has(G.level.tiles.indexOf(t))).length;
+  G.pressure = path.length ? lit / path.length : 0;
+  const drainsLit = G.level.drains.filter(d => G.connected.has(d)).length;
+  $('goalText').textContent = G.isDaily ? 'Daily · drains ' + drainsLit + '/' + G.level.drains.length
+    : 'Drains ' + drainsLit + '/' + G.level.drains.length + ' · Moves ' + G.moves + '/' + G.level.par;
+}
+function refreshHUD() {
+  $('levelPill').textContent = G.isDaily ? '📅 Daily' : 'Lv ' + G.levelNum;
+  $('coinText').textContent = save.coins;
+  $('gearText').textContent = save.gears;
+  $('fixCnt').textContent = save.fixCharges;
+  $('undoBtn').disabled = !G.undoStack.length || G.mode !== 'playing';
+  $('musicBtn').classList.toggle('off', save.musicOff);
+  $('sfxBtn').classList.toggle('off', save.muted);
+  if (G.level) updateConnected();
+}
+function rotateTile(idx, dir, countMove) {
+  const t = G.level.tiles[idx];
+  if (!t || t.fixed || G.mode !== 'playing') return false;
+  t.from = t.disp; t.animT = 0;
+  t.rot = ((t.rot + dir) % 4 + 4) % 4;
+  t.target = t.from + dir;
+  if (countMove !== false) { G.moves++; G.undoStack.push({ idx, dir }); }
+  if (G.hintIdx === idx) G.hintIdx = -1;
+  updateConnected();
+  Sound.clank(G.connected.size);
+  spawnSteamAt(idx, 3);
+  refreshHUD();
+  checkWin();
+  return true;
+}
+function checkWin() {
+  if (G.mode !== 'playing') return;
+  if (!G.level.drains.every(d => G.connected.has(d))) return;
+  G.mode = 'won'; G.winAt = G.time;
+  CG.gameplayStop();
+  Sound.win();
+  G.level.drains.forEach(d => spawnSteamAt(d, 26));
+  spawnSteamAt(G.level.source, 20);
+  const par = G.level.par;
+  const stars = G.moves <= par ? 3 : G.moves <= Math.ceil(par * 1.6) + 4 ? 2 : 1;
+  let coins = 20 + stars * 10, gears = 8 + stars * 6;
+  if (G.isDaily) {
+    coins += 40; gears += 15;
+    if (save.dailyDone !== G.dailyKey) {
+      save.dailyStreak = (save.dailyDone === todayKey(-1)) ? save.dailyStreak + 1 : 1;
+      save.dailyDone = G.dailyKey;
+    }
+  } else {
+    const prev = save.stars[G.levelNum] || 0;
+    if (stars > prev) save.stars[G.levelNum] = stars;
+    if (G.levelNum >= save.unlocked) save.unlocked = G.levelNum + 1;
+    save.level = Math.max(save.level, G.levelNum + 1);
+  }
+  save.coins += coins; save.gears += gears; save.fixCharges += 1;
+  G.reward = { coins, gears, stars };
+  persist(); refreshHUD();
+  setTimeout(() => {
+    if (G.mode !== 'won') return;
+    $('winTitle').textContent = G.isDaily ? 'Daily Complete!' : 'Full Pressure!';
+    $('winStars').innerHTML = [1, 2, 3].map(i =>
+      '<span class="' + (i <= stars ? 'on' : '') + '">★</span>').join('');
+    $('winText').textContent = 'Solved in ' + G.moves + ' moves (par ' + par + ')' +
+      (G.isDaily ? ' · 🔥 ' + save.dailyStreak + '-day streak' : '') +
+      ' · +1 🔧 Fix charge';
+    $('winReward').textContent = '+' + coins + ' ● coins   +' + gears + ' ⚙ gears';
+    $('nextBtn').textContent = G.isDaily ? 'Play Level ' + save.level + ' ▶' : 'Next Level ▶';
+    $('doubleBtn').disabled = false;
+    $('winOverlay').classList.remove('hidden');
+  }, 1000);
+}
+function wrongPathTiles() {
+  return G.level.tiles.map((t, i) => ({ t, i })).filter(({ t }) =>
+    t.onPath && !t.fixed && tileMask(t.type, t.rot) !== tileMask(t.type, t.solRot));
+}
+function spawnSteamAt(idx, n) {
+  if (!G.level) return;
+  const { x, y, cell } = G.board;
+  const cx = x + (idx % G.level.w + 0.5) * cell, cy = y + (((idx / G.level.w) | 0) + 0.5) * cell;
+  for (let k = 0; k < n; k++) G.particles.push({
+    x: cx + (Math.random() - 0.5) * cell * 0.4, y: cy + (Math.random() - 0.5) * cell * 0.4,
+    vx: (Math.random() - 0.5) * 22, vy: -26 - Math.random() * 38,
+    r: 4 + Math.random() * 9, life: 0, max: 0.9 + Math.random() * 0.9 });
+  if (G.particles.length > 260) G.particles.splice(0, G.particles.length - 260);
+}
+
+/* ================= RENDERING: dark teal + brass/copper steampunk ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawGear(cx, cy, r, teeth, angle, color, alpha) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+  ctx.globalAlpha = alpha; ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a = i / teeth * Math.PI * 2, s = Math.PI * 2 / teeth;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.lineTo(Math.cos(a + s * 0.35) * r, Math.sin(a + s * 0.35) * r);
+    ctx.lineTo(Math.cos(a + s * 0.5) * r * 0.82, Math.sin(a + s * 0.5) * r * 0.82);
+    ctx.lineTo(Math.cos(a + s * 0.85) * r * 0.82, Math.sin(a + s * 0.85) * r * 0.82);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
+function drawBackground() {
+  const g = ctx.createRadialGradient(VW / 2, VH * 0.42, 60, VW / 2, VH / 2, Math.max(VW, VH) * 0.75);
+  g.addColorStop(0, '#0d4049'); g.addColorStop(0.6, '#082e35'); g.addColorStop(1, '#041a1f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  // riveted plate seams
+  ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 2;
+  const step = 150;
+  for (let x = step; x < VW; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, VH); ctx.stroke(); }
+  for (let y = step; y < VH; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(232,180,90,.35)';
+  for (let x = step; x < VW; x += step) for (let y = 24; y < VH; y += step) {
+    ctx.beginPath(); ctx.arc(x - 9, y, 2.4, 0, 7); ctx.arc(x + 9, y, 2.4, 0, 7); ctx.fill();
+  }
+  const t = G.time;
+  drawGear(VW * 0.06, VH * 0.16, 74, 12, t * 0.12, '#c9973f', 0.16);
+  drawGear(VW * 0.95, VH * 0.82, 96, 14, -t * 0.09, '#b87333', 0.15);
+  drawGear(VW * 0.92, VH * 0.1, 44, 10, t * 0.18, '#e8b45a', 0.13);
+  drawGear(VW * 0.04, VH * 0.9, 52, 11, -t * 0.14, '#c9973f', 0.12);
+}
+function pipeSegment(cell, dir, width, style, dash) {
+  const dx = DIRS[dir][0], dy = DIRS[dir][1];
+  ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = 'round';
+  if (dash) ctx.setLineDash(dash); else ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(0, 0);
+  ctx.lineTo(dx * cell * 0.52, dy * cell * 0.52); ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawTile(idx) {
+  const L = G.level, t = L.tiles[idx], { x, y, cell } = G.board;
+  const tx = x + (idx % L.w) * cell, ty = y + ((idx / L.w) | 0) * cell;
+  const pad = Math.max(2, cell * 0.035);
+  // iron plate
+  const pg = ctx.createLinearGradient(tx, ty, tx, ty + cell);
+  pg.addColorStop(0, t.onPath ? '#17505a' : '#123f47');
+  pg.addColorStop(1, '#0a2b31');
+  ctx.fillStyle = pg;
+  rr(tx + pad, ty + pad, cell - pad * 2, cell - pad * 2, cell * 0.13); ctx.fill();
+  ctx.strokeStyle = 'rgba(201,151,63,.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(232,180,90,.55)';
+  const rp = pad + cell * 0.09;
+  [[tx + rp, ty + rp], [tx + cell - rp, ty + rp], [tx + rp, ty + cell - rp], [tx + cell - rp, ty + cell - rp]]
+    .forEach(([rx, ry]) => { ctx.beginPath(); ctx.arc(rx, ry, Math.max(1.6, cell * 0.028), 0, 7); ctx.fill(); });
+  const lit = G.connected.has(idx);
+  ctx.save();
+  ctx.translate(tx + cell / 2, ty + cell / 2);
+  ctx.rotate(t.disp * Math.PI / 2);
+  const baseMask = TYPE_MASK[t.type];
+  const dirs = [0, 1, 2, 3].filter(d => baseMask & (1 << d));
+  const pw = cell * 0.36;
+  dirs.forEach(d => pipeSegment(cell, d, pw + 5, '#3a2a10'));            // dark outline
+  const brass = ctx.createLinearGradient(-cell / 2, -cell / 2, cell / 2, cell / 2);
+  brass.addColorStop(0, '#f0c46a'); brass.addColorStop(0.5, '#c9973f'); brass.addColorStop(1, '#8a5f1d');
+  dirs.forEach(d => pipeSegment(cell, d, pw, brass));                     // brass body
+  dirs.forEach(d => {                                                     // flange ring at edge
+    const dx = DIRS[d][0], dy = DIRS[d][1];
+    ctx.save(); ctx.translate(dx * cell * 0.46, dy * cell * 0.46);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = '#a87c2e';
+    rr(-cell * 0.045, -pw * 0.62, cell * 0.09, pw * 1.24, cell * 0.03); ctx.fill();
+    ctx.strokeStyle = 'rgba(58,42,16,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+  });
+  dirs.forEach(d => pipeSegment(cell, d, pw * 0.52, lit ? '#0e5a52' : '#5c431a')); // inner bore
+  if (lit) { // glowing steam flow, animated dashes running outward from boiler
+    ctx.save();
+    ctx.shadowColor = '#4fe3c1'; ctx.shadowBlur = cell * 0.22;
+    const off = -G.time * cell * 1.5 - (G.dist[idx] || 0) * cell * 0.4;
+    dirs.forEach(d => {
+      ctx.lineDashOffset = off;
+      pipeSegment(cell, d, pw * 0.4, '#7df5d8', [cell * 0.16, cell * 0.2]);
+    });
+    ctx.restore();
+  } else {
+    dirs.forEach(d => pipeSegment(cell, d, pw * 0.16, 'rgba(255,230,170,.5)')); // sheen
+  }
+  // hub
+  const hub = ctx.createRadialGradient(-cell * 0.05, -cell * 0.05, 1, 0, 0, pw * 0.62);
+  hub.addColorStop(0, '#f6d488'); hub.addColorStop(1, '#8a5f1d');
+  ctx.fillStyle = hub;
+  ctx.beginPath(); ctx.arc(0, 0, pw * 0.58, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(58,42,16,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (lit) { ctx.fillStyle = '#a9ffe9'; ctx.beginPath(); ctx.arc(0, 0, pw * 0.2, 0, 7); ctx.fill(); }
+  ctx.restore();
+  if (t.kind === 'source') drawBoiler(tx, ty, cell);
+  if (t.kind === 'drain') drawDrain(tx, ty, cell, lit);
+  if (idx === G.hintIdx && G.time < G.hintUntil) {
+    const pulse = 0.6 + 0.4 * Math.sin(G.time * 9);
+    ctx.strokeStyle = 'rgba(240,196,106,' + pulse + ')'; ctx.lineWidth = 4;
+    rr(tx + 3, ty + 3, cell - 6, cell - 6, cell * 0.15); ctx.stroke();
+  }
+}
+function drawBoiler(tx, ty, cell) {
+  const cx = tx + cell / 2, cy = ty + cell / 2, r = cell * 0.3;
+  const g = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.4, 2, cx, cy, r);
+  g.addColorStop(0, '#f2a56b'); g.addColorStop(0.6, '#c96a35'); g.addColorStop(1, '#7e3c17');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4a2408'; ctx.lineWidth = 2.5; ctx.stroke();
+  // fire window
+  const flick = 0.75 + 0.25 * Math.sin(G.time * 11) * Math.sin(G.time * 7.3);
+  ctx.fillStyle = 'rgba(255,' + Math.round(150 * flick) + ',40,.95)';
+  ctx.beginPath(); ctx.arc(cx, cy + r * 0.28, r * 0.34, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath(); ctx.arc(cx, cy + r * 0.34, r * 0.17, 0, 7); ctx.fill();
+  // valve wheel on top
+  ctx.save(); ctx.translate(cx, cy - r * 0.95); ctx.rotate(G.time * 0.7);
+  ctx.strokeStyle = '#d94f3d'; ctx.lineWidth = Math.max(2.5, cell * 0.045);
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, 7); ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3;
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawDrain(tx, ty, cell, lit) {
+  const cx = tx + cell / 2, cy = ty + cell / 2, r = cell * 0.27;
+  ctx.fillStyle = lit ? '#0e5a52' : '#0a2229';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = lit ? '#4fe3c1' : '#c9973f'; ctx.lineWidth = 3;
+  if (lit) { ctx.shadowColor = '#4fe3c1'; ctx.shadowBlur = 14; }
+  ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = lit ? '#a9ffe9' : '#7a5c22'; ctx.lineWidth = Math.max(2, cell * 0.04);
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath(); ctx.moveTo(cx + i * r * 0.45, cy - r * 0.75);
+    ctx.lineTo(cx + i * r * 0.45, cy + r * 0.75); ctx.stroke();
+  }
+}
+function drawGauge() {
+  if (!G.level) return;
+  const { x, y, cell } = G.board;
+  const gw = G.level.w * cell;
+  const r = Math.min(34, Math.max(22, cell * 0.42));
+  const cx = Math.min(VW - r - 10, x + gw + r * 0.4), cy = Math.max(54 + r * 0.4, y - r * 0.25);
+  ctx.save();
+  ctx.fillStyle = '#f3e5c3'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#c9973f'; ctx.lineWidth = 4; ctx.stroke();
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI * 0.75 + i / 8 * Math.PI * 1.5;
+    ctx.strokeStyle = i >= 7 ? '#d94f3d' : '#5c431a'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78);
+    ctx.lineTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); ctx.stroke();
+  }
+  const na = Math.PI * 0.75 + Math.min(1, G.pressureShown) * Math.PI * 1.5;
+  ctx.strokeStyle = '#d94f3d'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(na) * r * 0.8, cy + Math.sin(na) * r * 0.8); ctx.stroke();
+  ctx.fillStyle = '#5c431a'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f3e5c3'; ctx.font = 'bold 11px Trebuchet MS'; ctx.textAlign = 'center';
+  ctx.fillText('PSI', cx, cy + r + 14);
+  ctx.restore();
+}
+function drawParticles(dt) {
+  G.particles = G.particles.filter(p => (p.life += dt) < p.max);
+  G.particles.forEach(p => {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 14 * dt; p.r += 13 * dt;
+    const a = 0.34 * (1 - p.life / p.max);
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+    g.addColorStop(0, 'rgba(240,250,248,' + a + ')');
+    g.addColorStop(1, 'rgba(240,250,248,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  });
+}
+let lastTs = 0, leakTimer = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  if (document.hidden) return;               // hidden-tab pause
+  G.time += dt;
+  G.pressureShown += (G.pressure - G.pressureShown) * Math.min(1, dt * 6);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackground();
+  if (G.level && G.mode !== 'menu') {
+    // board frame
+    const { x, y, cell } = G.board, bw = G.level.w * cell, bh = G.level.h * cell;
+    ctx.fillStyle = 'rgba(4,26,31,.72)';
+    rr(x - 9, y - 9, bw + 18, bh + 18, 18); ctx.fill();
+    ctx.strokeStyle = '#c9973f'; ctx.lineWidth = 3; ctx.stroke();
+    G.level.tiles.forEach((t, i) => {
+      if (t.animT < 1) {
+        t.animT = Math.min(1, t.animT + dt / 0.19);
+        const e = 1 - Math.pow(1 - t.animT, 3);
+        t.disp = t.from + ((t.target != null ? t.target : t.rot) - t.from) * e;
+        if (t.animT >= 1) { t.disp = t.rot; t.target = null; }
+      }
+      drawTile(i);
+    });
+    drawGauge();
+    // ambient steam leaks from lit open ends + boiler chimney puffs
+    leakTimer -= dt;
+    if (leakTimer <= 0) {
+      leakTimer = 0.4;
+      if (G.mode === 'playing' || G.mode === 'won') spawnSteamAt(G.level.source, 1);
+      if (G.mode === 'won') G.level.drains.forEach(d => spawnSteamAt(d, 2));
+    }
+  } else {
+    // menu backdrop: a decorative brass pipe run with flowing steam
+    const cy = VH * 0.82, cell = Math.min(72, VW / 9);
+    for (let i = 0; i < 9; i++) {
+      ctx.save(); ctx.translate(VW / 2 + (i - 4) * cell, cy);
+      const dirs = i % 3 === 2 ? [1, 2, 3] : [1, 3];
+      dirs.forEach(d => pipeSegment(cell, d, cell * 0.36 + 5, '#3a2a10'));
+      dirs.forEach(d => pipeSegment(cell, d, cell * 0.36, '#c9973f'));
+      ctx.lineDashOffset = -G.time * cell * 1.4;
+      dirs.forEach(d => pipeSegment(cell, d, cell * 0.15, '#7df5d8', [cell * 0.16, cell * 0.2]));
+      ctx.restore();
+    }
+  }
+  drawParticles(dt);
+}
+/* ================= INPUT ================= */
+canvas.addEventListener('pointerdown', e => {
+  Sound.ensure();
+  if (G.mode !== 'playing' || !G.level) return;
+  const { x, y, cell } = G.board;
+  const gx = Math.floor((e.clientX - x) / cell), gy = Math.floor((e.clientY - y) / cell);
+  if (gx < 0 || gy < 0 || gx >= G.level.w || gy >= G.level.h) return;
+  rotateTile(gy * G.level.w + gx, e.button === 2 ? -1 : 1);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (G.mode !== 'playing') return;
+  if (e.key === 'u' || e.key === 'U') doUndo();
+  if (e.key === 'h' || e.key === 'H') doHint();
+  if (e.key === 'r' || e.key === 'R') doRestart();
+});
+function doUndo() {
+  const last = G.undoStack.pop();
+  if (!last || G.mode !== 'playing') return;
+  const t = G.level.tiles[last.idx];
+  t.from = t.disp; t.animT = 0; t.target = t.from - last.dir;
+  t.rot = ((t.rot - last.dir) % 4 + 4) % 4;
+  G.moves = Math.max(0, G.moves - 1);
+  updateConnected(); Sound.clank(G.connected.size); refreshHUD();
+}
+function doHint() { // free, unlimited: highlight one wrong pipe
+  if (G.mode !== 'playing') return;
+  const wrong = wrongPathTiles();
+  if (!wrong.length) { Sound.click(); return; }
+  const pick = wrong[Math.floor(Math.random() * wrong.length)];
+  G.hintIdx = pick.i; G.hintUntil = G.time + 2.4;
+  Sound.click();
+}
+function doFix() { // auto-rotate one wrong pipe to correct (uses a charge)
+  if (G.mode !== 'playing') return;
+  const wrong = wrongPathTiles();
+  if (!wrong.length) { Sound.click(); return; }
+  if (save.fixCharges <= 0) { offerFixPack(); return; }
+  save.fixCharges--; persist();
+  const { t, i } = wrong[0];
+  let steps = 1;
+  while (steps < 4 && tileMask(t.type, (t.rot + steps) % 4) !== tileMask(t.type, t.solRot)) steps++;
+  t.from = t.disp; t.animT = 0; t.target = t.from + steps;
+  t.rot = (t.rot + steps) % 4;
+  G.hintIdx = i; G.hintUntil = G.time + 1.2;
+  updateConnected(); Sound.clank(G.connected.size + 4); spawnSteamAt(i, 6);
+  refreshHUD(); checkWin();
+}
+async function offerFixPack() {
+  Sound.error();
+  const ok = await CG.rewarded();   // rewarded hint pack
+  if (ok) { save.fixCharges += 3; persist(); refreshHUD(); Sound.buy(); }
+}
+function doRestart() { // free restart: back to the scrambled start
+  if (!G.level) return;
+  const keepMode = G.mode;
+  startLevel(G.levelNum === 'daily' ? 0 : G.levelNum, G.isDaily);
+  G.mode = 'playing';
+  Sound.click();
+}
+function toMenu() {
+  G.mode = 'menu';
+  CG.gameplayStop();
+  $('hud').classList.add('hidden');
+  $('toolbar').classList.add('hidden');
+  $('winOverlay').classList.add('hidden');
+  $('workshopOverlay').classList.add('hidden');
+  refreshMenu();
+  $('menuOverlay').classList.remove('hidden');
+}
+
+/* ================= WORKSHOP UI + SCENE ================= */
+function drawItemIcon(c, id, cx, cy, s, owned) {
+  c.save(); c.translate(cx, cy);
+  const brass = owned ? '#e8b45a' : 'rgba(120,140,135,.4)';
+  const copper = owned ? '#d97b4f' : 'rgba(120,140,135,.35)';
+  const teal = owned ? '#4fe3c1' : 'rgba(120,140,135,.3)';
+  c.strokeStyle = brass; c.fillStyle = brass; c.lineWidth = s * 0.07; c.lineCap = 'round';
+  const circ = (x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, 7); fill ? c.fill() : c.stroke(); };
+  const line = (x1, y1, x2, y2) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  switch (id) {
+    case 'gauge': circ(0, 0, s * 0.42); line(0, 0, s * 0.26, -s * 0.26); circ(0, 0, s * 0.07, 1); break;
+    case 'kettle': c.fillStyle = copper; circ(0, s * 0.08, s * 0.34, 1);
+      line(s * 0.3, 0, s * 0.52, -s * 0.22); line(-s * 0.3, -s * 0.1, -s * 0.48, s * 0.12);
+      line(-s * 0.14, -s * 0.26, s * 0.14, -s * 0.26); break;
+    case 'valve': circ(0, 0, s * 0.4);
+      for (let i = 0; i < 3; i++) { const a = i * 2.1; line(0, 0, Math.cos(a) * s * 0.4, Math.sin(a) * s * 0.4); } break;
+    case 'boiler': c.fillStyle = copper;
+      c.beginPath(); c.roundRect(-s * 0.32, -s * 0.42, s * 0.64, s * 0.84, s * 0.2); c.fill();
+      c.fillStyle = owned ? '#ffb03a' : brass; circ(0, s * 0.14, s * 0.16, 1);
+      line(0, -s * 0.42, 0, -s * 0.58); break;
+    case 'owl': circ(0, 0, s * 0.36); circ(-s * 0.15, -s * 0.1, s * 0.11); circ(s * 0.15, -s * 0.1, s * 0.11);
+      c.fillStyle = teal; circ(-s * 0.15, -s * 0.1, s * 0.045, 1); circ(s * 0.15, -s * 0.1, s * 0.045, 1);
+      line(-s * 0.08, s * 0.12, 0, s * 0.24); line(s * 0.08, s * 0.12, 0, s * 0.24); break;
+    case 'organ': [-0.34, -0.17, 0, 0.17, 0.34].forEach((ox, i) => {
+      const hgt = s * (0.55 + 0.3 * Math.sin(i / 4 * Math.PI));
+      c.fillStyle = i % 2 ? copper : brass;
+      c.fillRect(ox * s - s * 0.06, s * 0.42 - hgt, s * 0.12, hgt); }); break;
+    case 'arm': line(-s * 0.35, s * 0.42, -s * 0.35, -s * 0.1); line(-s * 0.35, -s * 0.1, s * 0.15, -s * 0.38);
+      line(s * 0.15, -s * 0.38, s * 0.38, -s * 0.05); circ(-s * 0.35, -s * 0.1, s * 0.1, 1);
+      circ(s * 0.15, -s * 0.38, s * 0.09, 1); line(s * 0.38, -s * 0.05, s * 0.5, s * 0.14);
+      line(s * 0.38, -s * 0.05, s * 0.26, s * 0.14); break;
+    case 'coil': line(0, s * 0.45, 0, -s * 0.1);
+      for (let i = 0; i < 4; i++) { c.beginPath();
+        c.ellipse(0, s * (0.3 - i * 0.14), s * 0.22, s * 0.06, 0, 0, 7); c.stroke(); }
+      c.strokeStyle = teal; line(0, -s * 0.18, s * 0.2, -s * 0.42); line(s * 0.2, -s * 0.42, s * 0.02, -s * 0.34);
+      line(0, -s * 0.18, -s * 0.24, -s * 0.4); break;
+    case 'train': c.fillStyle = copper;
+      c.beginPath(); c.roundRect(-s * 0.48, -s * 0.12, s * 0.72, s * 0.34, s * 0.14); c.fill();
+      c.fillStyle = brass; c.fillRect(s * 0.24, -s * 0.42, s * 0.24, s * 0.64);
+      line(-s * 0.36, -s * 0.12, -s * 0.36, -s * 0.4);
+      circ(-s * 0.28, s * 0.36, s * 0.13, 1); circ(s * 0.05, s * 0.36, s * 0.13, 1);
+      circ(s * 0.36, s * 0.36, s * 0.13, 1); break;
+    case 'tower': c.fillStyle = brass; c.fillRect(-s * 0.2, -s * 0.1, s * 0.4, s * 0.55);
+      c.beginPath(); c.moveTo(-s * 0.28, -s * 0.1); c.lineTo(0, -s * 0.55); c.lineTo(s * 0.28, -s * 0.1);
+      c.closePath(); c.fill();
+      c.fillStyle = '#0a2e35'; circ(0, s * 0.08, s * 0.14, 1);
+      c.strokeStyle = '#f3e5c3'; line(0, s * 0.08, 0, -s * 0.03); line(0, s * 0.08, s * 0.08, s * 0.12); break;
+    case 'sub': c.fillStyle = brass;
+      c.beginPath(); c.ellipse(0, s * 0.08, s * 0.5, s * 0.24, 0, 0, 7); c.fill();
+      c.fillRect(-s * 0.1, -s * 0.34, s * 0.2, s * 0.24); line(0, -s * 0.34, 0, -s * 0.5);
+      line(0, -s * 0.5, s * 0.16, -s * 0.5);
+      c.fillStyle = teal; [-0.28, 0, 0.28].forEach(ox => circ(ox * s, s * 0.08, s * 0.07, 1)); break;
+    case 'airship': c.fillStyle = copper;
+      c.beginPath(); c.ellipse(0, -s * 0.14, s * 0.52, s * 0.26, 0, 0, 7); c.fill();
+      c.strokeStyle = brass;
+      [-0.3, -0.1, 0.1, 0.3].forEach(ox => { c.beginPath();
+        c.ellipse(ox * s, -s * 0.14, s * 0.09, s * 0.25, 0, 0, 7); c.stroke(); });
+      c.fillStyle = brass; c.fillRect(-s * 0.22, s * 0.22, s * 0.44, s * 0.16);
+      line(-s * 0.3, s * 0.08, -s * 0.18, s * 0.22); line(s * 0.3, s * 0.08, s * 0.18, s * 0.22);
+      c.beginPath(); c.moveTo(-s * 0.52, -s * 0.14); c.lineTo(-s * 0.68, -s * 0.38);
+      c.lineTo(-s * 0.6, -s * 0.05); c.closePath(); c.fill(); break;
+    default: circ(0, 0, s * 0.35);
+  }
+  c.restore();
+}
+function drawWorkshopScene() {
+  const wc = $('workshopCanvas'), c = wc.getContext('2d');
+  const W = wc.width, H = wc.height;
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d4049'); g.addColorStop(1, '#06222a');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // shelves
+  c.fillStyle = '#5c431a';
+  [H * 0.52, H * 0.94].forEach(sy => c.fillRect(18, sy, W - 36, 10));
+  WORKSHOP.forEach((item, i) => {
+    const col = i % 6, row = (i / 6) | 0;
+    const cx = W * (0.09 + col * 0.165), cy = row === 0 ? H * 0.3 : H * 0.72;
+    drawItemIcon(c, item.id, cx, cy, 74, save.workshop.includes(item.id));
+  });
+}
+function refreshWorkshop() {
+  $('wsGears').textContent = save.gears;
+  $('wsCoins').textContent = save.coins;
+  $('buyFixBtn').disabled = save.coins < 60;
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  WORKSHOP.forEach(item => {
+    const owned = save.workshop.includes(item.id);
+    const div = document.createElement('div');
+    div.className = 'shopItem' + (owned ? ' owned' : '');
+    div.innerHTML = '<b>' + (owned ? '✓ ' : '') + item.name + '</b><span>' + item.blurb + '</span>';
+    if (!owned) {
+      const btn = document.createElement('button');
+      btn.textContent = 'Build — ' + item.cost + ' ⚙';
+      btn.disabled = save.gears < item.cost;
+      btn.onclick = () => {
+        Sound.ensure();
+        if (save.gears < item.cost) { Sound.error(); return; }
+        save.gears -= item.cost; save.workshop.push(item.id);
+        persist(); Sound.buy(); refreshWorkshop(); refreshHUD();
+      };
+      div.appendChild(btn);
+    }
+    grid.appendChild(div);
+  });
+  drawWorkshopScene();
+}
+
+/* ================= MENU / UI WIRING ================= */
+let menuLevel = 1;
+function refreshMenu() {
+  menuLevel = Math.max(1, Math.min(menuLevel || save.level, save.unlocked));
+  $('lvlLabel').textContent = 'Level ' + menuLevel +
+    (save.stars[menuLevel] ? ' ' + '★'.repeat(save.stars[menuLevel]) : '');
+  $('dailyBtn').textContent = save.dailyDone === todayKey(0)
+    ? '📅 Daily Puzzle ✓ (streak 🔥' + save.dailyStreak + ')'
+    : '📅 Daily Puzzle' + (save.dailyStreak ? ' · 🔥' + save.dailyStreak : '');
+  $('menuStats').textContent = '● ' + save.coins + ' coins · ⚙ ' + save.gears +
+    ' gears · 🔧 ' + save.fixCharges + ' fix charges · Workshop ' +
+    save.workshop.length + '/' + WORKSHOP.length;
+}
+$('lvlPrev').onclick = () => { Sound.ensure(); Sound.click(); menuLevel = Math.max(1, menuLevel - 1); refreshMenu(); };
+$('lvlNext').onclick = () => { Sound.ensure(); Sound.click(); menuLevel = Math.min(save.unlocked, menuLevel + 1); refreshMenu(); };
+$('playBtn').onclick = () => { Sound.ensure(); Sound.click(); startLevel(menuLevel, false); };
+$('dailyBtn').onclick = () => { Sound.ensure(); Sound.click(); startLevel(0, true); };
+$('workshopBtn').onclick = () => {
+  Sound.ensure(); Sound.click();
+  $('menuOverlay').classList.add('hidden');
+  refreshWorkshop();
+  $('workshopOverlay').classList.remove('hidden');
+};
+$('wsCloseBtn').onclick = () => {
+  Sound.click();
+  $('workshopOverlay').classList.add('hidden');
+  if (G.mode === 'menu') { refreshMenu(); $('menuOverlay').classList.remove('hidden'); }
+};
+$('helpBtn').onclick = () => { Sound.ensure(); Sound.click(); $('helpOverlay').classList.remove('hidden'); };
+$('helpCloseBtn').onclick = () => { Sound.click(); $('helpOverlay').classList.add('hidden'); };
+$('buyFixBtn').onclick = () => {
+  Sound.ensure();
+  if (save.coins < 60) { Sound.error(); return; }
+  save.coins -= 60; save.fixCharges += 3; persist();
+  Sound.buy(); refreshWorkshop(); refreshHUD();
+};
+$('freeCoinsBtn').onclick = async () => {
+  Sound.ensure();
+  const ok = await CG.rewarded();   // rewarded +coins
+  if (ok) { save.coins += 80; persist(); Sound.buy(); refreshWorkshop(); refreshHUD(); }
+};
+$('menuBtn').onclick = () => { Sound.ensure(); Sound.click(); toMenu(); };
+$('undoBtn').onclick = () => { Sound.ensure(); doUndo(); };
+$('hintBtn').onclick = () => { Sound.ensure(); doHint(); };
+$('fixBtn').onclick = () => { Sound.ensure(); doFix(); };
+$('restartBtn').onclick = () => { Sound.ensure(); doRestart(); };
+$('musicBtn').onclick = () => {
+  Sound.ensure(); save.musicOff = !save.musicOff; persist();
+  Music.refresh(); refreshHUD(); Sound.click();
+};
+$('sfxBtn').onclick = () => {
+  Sound.ensure(); save.muted = !save.muted; persist(); refreshHUD(); Sound.click();
+};
+$('nextBtn').onclick = async () => {
+  Sound.ensure(); Sound.click();
+  await CG.midgame();               // midgame ad at the natural break
+  startLevel(G.isDaily ? save.level : G.levelNum + 1, false);
+};
+$('doubleBtn').onclick = async () => {
+  Sound.ensure();
+  if (G.doubled || !G.reward) return;
+  const ok = await CG.rewarded();
+  if (ok) {
+    G.doubled = true;
+    save.coins += G.reward.coins; save.gears += G.reward.gears;
+    persist(); Sound.buy(); refreshHUD();
+    $('winReward').textContent = 'Doubled! +' + G.reward.coins * 2 + ' ● coins   +' +
+      G.reward.gears * 2 + ' ⚙ gears';
+    $('doubleBtn').disabled = true;
+  }
+};
+$('winMenuBtn').onclick = () => { Sound.ensure(); Sound.click(); menuLevel = save.level; toMenu(); };
+document.addEventListener('pointerdown', () => Sound.ensure(), { once: true });
+
+/* ================= INIT ================= */
+menuLevel = save.level;
+resize();
+refreshMenu();
+refreshHUD();
+CG.init();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

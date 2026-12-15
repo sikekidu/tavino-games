@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Word Safari: Search &amp; Find</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#3d2408}
+body{background:linear-gradient(#ffd98a 0%,#ffb45e 34%,#f08a3c 58%,#c65d21 100%)}
+#scene{position:fixed;inset:0;pointer-events:none}
+#scene svg{width:100%;height:100%;display:block}
+#app{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;padding:6px}
+#hud{width:min(980px,100%);display:flex;gap:6px;align-items:center;justify-content:space-between;background:rgba(255,244,214,.92);border:3px solid #7a3f12;border-radius:16px;padding:6px 8px;box-shadow:0 4px 0 rgba(90,40,0,.35);z-index:3}
+.pill{background:#fff8e6;border:2px solid #d99a4e;border-radius:999px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap}
+button{font:inherit;font-weight:800;border:2px solid #7a3f12;border-radius:12px;background:linear-gradient(#ffe9a8,#ffc65c);color:#4a2705;padding:7px 12px;cursor:pointer;box-shadow:0 3px 0 #7a3f12}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #7a3f12}
+button:disabled{opacity:.55;cursor:default}
+.iconbtn{padding:6px 9px}
+#main{flex:1;width:min(980px,100%);display:flex;gap:10px;align-items:center;justify-content:center;min-height:0;padding:8px 0}
+#boardWrap{background:linear-gradient(#8a4d18,#6b3510);padding:10px;border-radius:20px;box-shadow:0 8px 24px rgba(60,25,0,.45),inset 0 2px 0 #c98a4b}
+#board{display:grid;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:linear-gradient(#fff6dc,#ffe3ae);border-radius:22%;font-weight:900;color:#5a3208;cursor:pointer;transition:transform .08s,background .12s}
+.cell.sel{background:#ffcf4d;transform:scale(1.12);outline:3px solid #b85c14;z-index:1}
+.cell.hint{animation:pulse .55s infinite alternate;background:#a8e063}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.18)}}
+#side{width:230px;background:rgba(255,244,214,.94);border:3px solid #7a3f12;border-radius:18px;padding:10px;box-shadow:0 4px 0 rgba(90,40,0,.3)}
+#side h2{margin:0 0 2px;font-size:20px}
+#cat{font-weight:700;color:#9a5518;margin-bottom:8px}
+#words{display:flex;flex-wrap:wrap;gap:6px}
+.word{background:#fff;border:2px solid #d99a4e;border-radius:999px;padding:4px 9px;font-weight:800;letter-spacing:.5px}
+.word.done{background:#7fb069;color:#fff;text-decoration:line-through;border-color:#4c7a3f}
+#msg{min-height:22px;font-weight:800;color:#8a4d18;margin-top:8px;text-align:center}
+#side .row{display:flex;gap:6px;margin-top:8px}#side .row button{flex:1}
+.overlay{position:fixed;inset:0;background:rgba(70,32,4,.55);display:none;align-items:center;justify-content:center;z-index:10;padding:12px}
+.overlay.show{display:flex}
+.card{background:linear-gradient(#fff7df,#ffe0a3);border:4px solid #7a3f12;border-radius:24px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.card h1{font-size:44px;margin:0;line-height:1;color:#8a3d08;text-shadow:2px 2px 0 #ffd98a}
+.card h2{margin:4px 0 10px;color:#b85c14}
+.card p{font-weight:650;line-height:1.45}
+.big{display:block;width:100%;font-size:21px;padding:13px;margin:9px 0;border-radius:16px}
+.stars{font-size:42px;letter-spacing:6px;color:#f4a900;text-shadow:1px 2px 0 #7a3f12}
+.shop{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.item{background:#fff8e6;border:2px solid #d99a4e;border-radius:14px;padding:9px;font-weight:800}
+.item button{width:100%;margin-top:6px}
+#campStrip{font-size:24px;min-height:32px;letter-spacing:3px}
+.confetti{position:fixed;width:10px;height:14px;z-index:20;pointer-events:none;border-radius:2px}
+@media (orientation:portrait),(max-width:700px){
+ #main{flex-direction:column;gap:7px;justify-content:flex-start}
+ #side{width:min(560px,100%);padding:7px 10px}
+ #side h2{display:inline;font-size:17px}#cat{display:inline;margin-left:8px}
+ #words{margin-top:5px}.word{padding:3px 7px;font-size:14px}
+ #msg{margin-top:4px;min-height:18px}
+ .pill{font-size:13px;padding:3px 7px}button{padding:6px 8px}
+ .card h1{font-size:34px}
+}
+</style></head><body>
+<div id="scene"><svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<circle cx="980" cy="130" r="78" fill="#fff0b3" opacity=".9"/><circle cx="980" cy="130" r="112" fill="#ffe08a" opacity=".35"/>
+<path d="M0 470 Q300 400 620 455 T1200 440 V700 H0Z" fill="#d97b2f" opacity=".55"/>
+<path d="M0 545 Q360 485 720 535 T1200 525 V700 H0Z" fill="#a84e18" opacity=".6"/>
+<g fill="#5a2c0c" opacity=".82">
+<path d="M105 560 l18-95 7 0 12 95z"/><path d="M80 470 q55-38 105-8 q-52 4-78 28z"/><path d="M135 462 q48-45 96-30 q-48 12-70 42z"/>
+<path d="M1015 585 l14-80 6 0 10 80z"/><path d="M990 512 q48-32 92-6 q-45 4-68 24z"/>
+<!-- giraffe silhouette -->
+<path d="M850 600 l10-92 34-70 10 5-24 62 26 8 34 34-7 9-38-30-16 4 6 70h-13l-8-62-14 62z"/>
+<!-- elephant -->
+<path d="M205 612 q-6-48 38-58 q48-12 78 14 l24 8-4 14-20-4 q4 18-4 26 l4 28h-16l-6-30h-42l-4 30h-16l2-34q-24 2-34 6z"/>
+</g><g fill="#fff3d0" opacity=".8"><ellipse cx="240" cy="110" rx="90" ry="24"/><ellipse cx="560" cy="75" rx="70" ry="18"/></g>
+</svg></div>
+<div id="app">
+ <div id="hud">
+  <span class="pill" id="levelPill">Level 1</span><span class="pill" id="coinPill">🪙 0</span>
+  <span class="pill" id="progPill">0/0</span>
+  <button class="iconbtn" id="hintBtn" title="Hint">💡 Hint</button>
+  <button class="iconbtn" id="musicBtn" title="Music">♫</button>
+  <button class="iconbtn" id="sfxBtn" title="Sound">♪</button>
+  <button class="iconbtn" id="menuBtn" title="Menu">☰</button>
+ </div>
+ <div id="main">
+  <div id="boardWrap"><div id="board"></div></div>
+  <div id="side"><h2>Find these words</h2><div id="cat">Animals</div><div id="words"></div>
+   <div id="msg">Drag across letters in any direction!</div>
+   <div class="row"><button id="shuffleBtn">↻ New Board</button><button id="campBtn">🏕 Camp</button></div>
+  </div>
+ </div>
+</div>
+
+<div class="overlay show" id="titleOv"><div class="card">
+ <div style="font-size:52px">🦁🦒🐘</div><h1>WORD SAFARI</h1><h2>Search &amp; Find</h2>
+ <p>Track hidden words across the savanna. Drag in any of 8 directions — forwards, backwards or diagonal. No timers, no pressure, just a relaxing hunt.</p>
+ <div id="campStrip"></div>
+ <button class="big" id="playBtn">▶ Start Safari</button>
+ <button class="big" id="dailyBtn">📅 Daily Puzzle</button>
+ <button class="big" id="titleCampBtn">🏕 Safari Camp</button>
+ <button class="big" id="howBtn">How to Play</button>
+</div></div>
+
+<div class="overlay" id="howOv"><div class="card"><h1 style="font-size:32px">How to Play</h1>
+<p>👆 Press a letter and drag through a word, then release. Words run in <b>8 directions</b> and can be backwards.</p>
+<p>💡 Hints are free (short cooldown). Watch an ad to skip the wait.</p>
+<p>🪙 Earn coins for every word and build your safari camp. Grids grow as you level up.</p>
+<button class="big" data-close="howOv">Got it!</button></div></div>
+
+<div class="overlay" id="winOv"><div class="card"><div style="font-size:48px">🏆</div>
+<h1 style="font-size:36px" id="winTitle">Level Complete!</h1><div class="stars" id="winStars">★★★</div>
+<p id="winText"></p><button class="big" id="nextBtn">Next Level ▶</button>
+<button class="big" id="winMenuBtn">Menu</button></div></div>
+
+<div class="overlay" id="campOv"><div class="card"><h1 style="font-size:34px">🏕 Safari Camp</h1>
+<p id="campCoins"></p><div id="campStrip2" style="font-size:28px;min-height:36px"></div>
+<div class="shop" id="shop"></div><button class="big" data-close="campOv">Back</button></div></div>
+
+<script>
+"use strict";
+/* ===== CrazyGames SDK (isolated, swappable per portal) ===== */
+const CG={sdk:null,ready:false,
+ init(){try{const s=window.CrazyGames&&window.CrazyGames.SDK;if(!s)return;
+  Promise.resolve(s.init()).then(()=>{this.sdk=s;this.ready=true;this.loadSave();}).catch(()=>{});
+ }catch(e){}},
+ gameplayStart(){try{this.ready&&this.sdk.game&&this.sdk.game.gameplayStart();}catch(e){}},
+ gameplayStop(){try{this.ready&&this.sdk.game&&this.sdk.game.gameplayStop();}catch(e){}},
+ midgame(cb){try{if(this.ready&&this.sdk.ad){this.sdk.ad.requestAd("midgame",{adFinished:cb,adError:cb,adStarted:()=>{}});return;}}catch(e){}cb&&cb();},
+ rewarded(cb){try{if(this.ready&&this.sdk.ad){this.sdk.ad.requestAd("rewarded",{adFinished:()=>cb(true),adError:()=>cb(false),adStarted:()=>{}});return;}}catch(e){}cb(true);},
+ save(data){try{this.ready&&this.sdk.data&&this.sdk.data.setItem("wordSafariSave",JSON.stringify(data));}catch(e){}},
+ loadSave(){try{const v=this.sdk.data&&this.sdk.data.getItem("wordSafariSave");
+  if(v&&!localStorage.getItem("wordSafariSave")){localStorage.setItem("wordSafariSave",v);location.reload();}}catch(e){}}
+};
+
+/* ===== Core logic (pure, testable) ===== */
+const CATEGORIES={
+ Animals:["LION","ZEBRA","GIRAFFE","ELEPHANT","CHEETAH","HIPPO","RHINO","BUFFALO","LEOPARD","GORILLA","MONKEY","OSTRICH","FLAMINGO","CROCODILE","ANTELOPE","WARTHOG","HYENA","JACKAL","MEERKAT","BABOON"],
+ Food:["MANGO","BANANA","COFFEE","HONEY","PEANUT","MELON","PAPAYA","CASHEW","GINGER","PEPPER","CINNAMON","VANILLA","COCONUT","AVOCADO","PINEAPPLE","TAMARIND","SORGHUM","MILLET","SESAME","PLANTAIN"],
+ Travel:["SAFARI","JOURNEY","CAMERA","COMPASS","BACKPACK","PASSPORT","TICKET","VOYAGE","ISLAND","DESERT","RIVER","MOUNTAIN","VALLEY","SUNSET","HORIZON","EXPLORE","ADVENTURE","CARAVAN","LAGOON","SUMMIT"],
+ Nature:["ACACIA","BAOBAB","SAVANNA","GRASSLAND","WATERHOLE","THUNDER","RAINBOW","BREEZE","MEADOW","FOREST","CANYON","VOLCANO","GLACIER","OASIS","DUNE","REEF","TIDE","EMBER","BLOSSOM","WILLOW"],
+ Ocean:["DOLPHIN","TURTLE","OCTOPUS","SEAHORSE","JELLYFISH","STARFISH","CORAL","PEARL","ANCHOR","HARBOR","SAILBOAT","LIGHTHOUSE","WAVE","SHELL","CRAB","WHALE","SHARK","PENGUIN","SEAL","KELP"],
+ Space:["PLANET","ROCKET","GALAXY","COMET","ASTEROID","ORBIT","NEBULA","ECLIPSE","METEOR","COSMOS","LUNAR","SOLAR","STARLIGHT","TELESCOPE","ASTRONAUT","GRAVITY","QUASAR","SATURN","VENUS","MARS"]};
+const DIRS=[[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+const FOUND_COLORS=["#7fb069","#e07a5f","#5e8b7e","#f2cc8f","#81b29a","#e5989b","#6d9dc5","#bc6c25","#9b5de5","#00a896"];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function levelConfig(level){
+ const size=Math.min(8+Math.floor((level-1)/3),13);
+ const count=Math.min(5+Math.floor((level-1)/2),10);
+ const cats=Object.keys(CATEGORIES);
+ return{size,count,category:cats[(level-1)%cats.length]};
+}
+function generatePuzzle(seed,size,category,count){
+ const rnd=mulberry32(seed>>>0);
+ const pool=CATEGORIES[category].filter(w=>w.length<=size);
+ // deterministic shuffle, prefer longer words slightly
+ const words=pool.slice();
+ for(let i=words.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[words[i],words[j]]=[words[j],words[i]];}
+ words.sort((a,b)=>b.length-a.length);
+ const chosen=words.slice(0,Math.min(count,words.length));
+ for(let attempt=0;attempt<300;attempt++){
+  const grid=Array.from({length:size},()=>Array(size).fill(""));
+  const placements=[];let ok=true;
+  for(const word of chosen){
+   let placed=false;
+   for(let t=0;t<400&&!placed;t++){
+    const[dr,dc]=DIRS[Math.floor(rnd()*8)];
+    const r0=Math.floor(rnd()*size),c0=Math.floor(rnd()*size);
+    const r1=r0+dr*(word.length-1),c1=c0+dc*(word.length-1);
+    if(r1<0||r1>=size||c1<0||c1>=size)continue;
+    let fits=true;const cells=[];
+    for(let k=0;k<word.length;k++){const r=r0+dr*k,c=c0+dc*k;
+     if(grid[r][c]&&grid[r][c]!==word[k]){fits=false;break;}cells.push([r,c]);}
+    if(!fits)continue;
+    cells.forEach(([r,c],k)=>grid[r][c]=word[k]);
+    placements.push({word,cells,found:false});placed=true;
+   }
+   if(!placed){ok=false;break;}
+  }
+  if(!ok)continue;
+  const letters="ETAOINSHRDLUCMFWYPVBGKJQXZ";
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++)
+   if(!grid[r][c])grid[r][c]=letters[Math.floor(rnd()*letters.length)];
+  return{grid,placements,size,category};
+ }
+ throw new Error("generation failed");
+}
+function lineCells(r0,c0,r1,c1,size){
+ const dr=r1-r0,dc=c1-c0;
+ if(dr===0&&dc===0)return[[r0,c0]];
+ const sr=Math.sign(dr),sc=Math.sign(dc);
+ const len=Math.max(Math.abs(dr),Math.abs(dc));
+ // snap: only accept near-straight/diagonal; use dominant direction
+ let stepR=sr,stepC=sc;
+ if(Math.abs(dr)>0&&Math.abs(dc)>0&&Math.abs(Math.abs(dr)-Math.abs(dc))>Math.max(1,len*0.45)){
+   if(Math.abs(dr)>Math.abs(dc))stepC=0;else stepR=0;
+ }
+ const cells=[];const n=(stepR&&stepC)?len:Math.max(Math.abs(dr),Math.abs(dc));
+ for(let k=0;k<=n;k++){const r=r0+stepR*k,c=c0+stepC*k;
+  if(r<0||r>=size||c<0||c>=size)break;cells.push([r,c]);}
+ return cells;
+}
+const WordSafariCore={CATEGORIES,DIRS,levelConfig,generatePuzzle,lineCells,mulberry32};
+if(typeof module!=="undefined"&&module.exports)module.exports=WordSafariCore;
+</script>
+<script>
+"use strict";
+/* ===== Audio: calm marimba ===== */
+const AudioSys={ctx:null,master:null,musicTimer:null,step:0,
+ ensure(){if(this.ctx)return true;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination);}catch(e){return false;}return true;},
+ tone(freq,dur,type,vol,when){if(!save.sfx&&type!=="music")return;if(!this.ensure())return;
+  const t=this.ctx.currentTime+(when||0),o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=type==="music"?"sine":"triangle";o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.05);},
+ marimba(freq,when,vol){this.tone(freq,1.1,"music",vol||.16,when);this.tone(freq*4,.25,"music",.03,when);},
+ startMusic(){if(!save.music||this.musicTimer)return;if(!this.ensure())return;
+  const scale=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+  const bass=[130.81,98,110,87.31];
+  const tick=()=>{if(!save.music)return;const s=this.step++;
+   if(s%8===0)this.marimba(bass[(s/8)%4|0],0,.10);
+   if(Math.random()<.78)this.marimba(scale[[0,2,4,5,4,2,3,4][s%8]+(Math.random()<.18?2:0)]||scale[4],0,.13);};
+  tick();this.musicTimer=setInterval(tick,460);},
+ stopMusic(){clearInterval(this.musicTimer);this.musicTimer=null;},
+ select(n){this.tone(520+n*45,.12,"sfx",.08);},
+ found(n){[523,659,784,1047].forEach((f,i)=>this.tone(f,.35,"sfx",.14,i*.07));},
+ bad(){this.tone(180,.18,"sfx",.07);},
+ coin(){this.tone(988,.15,"sfx",.1);this.tone(1319,.3,"sfx",.1,.08);}
+};
+
+/* ===== Save ===== */
+const CAMP=[["⛺","Canvas Tent",50],["🔥","Campfire",90],["🪑","Camp Chairs",140],["🔭","Telescope",220],
+["🚙","Safari Jeep",350],["🌴","Palm Shade",500],["🦒","Giraffe Friend",700],["🐘","Elephant Friend",950],
+["🏠","Lodge Cabin",1300],["💦","Watering Hole",1750],["🌅","Sunset Deck",2300],["🏰","Grand Safari Lodge",3200]];
+let save={level:1,coins:0,camp:[],music:true,sfx:true,daily:{last:"",streak:0},stars:{}};
+try{const s=JSON.parse(localStorage.getItem("wordSafariSave"));if(s)save=Object.assign(save,s);}catch(e){}
+function persist(){try{localStorage.setItem("wordSafariSave",JSON.stringify(save));}catch(e){}CG.save(save);}
+
+/* ===== Game state ===== */
+const $=id=>document.getElementById(id);
+let puzzle=null,mode="level",hintsUsed=0,hintReadyAt=0,playing=false;
+let dragStart=null,dragCells=[];
+function seedFor(level){return (level*2654435761)>>>0;}
+function dailySeed(){const d=new Date();return (d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate())*97>>>0;}
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+
+function startLevel(level,isDaily){
+ mode=isDaily?"daily":"level";hintsUsed=0;hintReadyAt=0;
+ const cfg=isDaily?{size:10,count:7,category:Object.keys(CATEGORIES)[dailySeed()%6]}:levelConfig(level);
+ puzzle=generatePuzzle(isDaily?dailySeed():seedFor(level)+Math.floor(Math.random()*0),cfg.size,cfg.category,cfg.count);
+ // level boards deterministic per level; New Board reshuffles via reshuffle()
+ renderBoard();renderWords();updateHUD();
+ $("levelPill").textContent=isDaily?"📅 Daily":"Level "+level;
+ $("cat").textContent="Theme: "+cfg.category;
+ $("msg").textContent="Drag across letters in any direction!";
+ playing=true;CG.gameplayStart();AudioSys.startMusic();
+}
+function reshuffle(){
+ const cfg=mode==="daily"?{size:puzzle.size,count:puzzle.placements.length,category:puzzle.category}:levelConfig(save.level);
+ puzzle=generatePuzzle((Math.random()*1e9)>>>0,cfg.size,cfg.category,cfg.count);
+ renderBoard();renderWords();updateHUD();$("msg").textContent="Fresh tracks! Find them all.";
+}
+function cellSizePx(){
+ const portrait=innerHeight>innerWidth;
+ const availW=portrait?Math.min(innerWidth-36,560):Math.min(innerWidth-330,620);
+ const availH=portrait?innerHeight*.52:innerHeight-120;
+ return Math.max(24,Math.floor(Math.min(availW,availH)/puzzle.size)-3);
+}
+function renderBoard(){
+ const b=$("board");b.innerHTML="";const px=cellSizePx();
+ b.style.gridTemplateColumns=`repeat(${puzzle.size},${px}px)`;
+ puzzle.grid.forEach((row,r)=>row.forEach((ch,c)=>{
+  const d=document.createElement("div");d.className="cell";d.textContent=ch;
+  d.dataset.r=r;d.dataset.c=c;d.style.fontSize=Math.round(px*.52)+"px";
+  d.style.width=px+"px";d.style.height=px+"px";b.appendChild(d);
+ }));
+ puzzle.placements.forEach((p,i)=>{if(p.found)paintFound(p,i);});
+}
+function cellEl(r,c){return $("board").children[r*puzzle.size+c];}
+function paintFound(p,i){p.cells.forEach(([r,c])=>{const e=cellEl(r,c);
+ e.style.background=FOUND_COLORS[i%FOUND_COLORS.length];e.style.color="#fff";});}
+function renderWords(){
+ const w=$("words");w.innerHTML="";
+ puzzle.placements.forEach(p=>{const s=document.createElement("span");
+  s.className="word"+(p.found?" done":"");s.textContent=p.word;w.appendChild(s);});
+ const done=puzzle.placements.filter(p=>p.found).length;
+ $("progPill").textContent=done+"/"+puzzle.placements.length;
+}
+function updateHUD(){$("coinPill").textContent="🪙 "+save.coins;
+ $("campStrip").textContent=save.camp.map(i=>CAMP[i][0]).join("");}
+function clearSel(){dragCells.forEach(([r,c])=>cellEl(r,c).classList.remove("sel"));dragCells=[];}
+function showSel(cells){clearSel();dragCells=cells;
+ cells.forEach(([r,c])=>cellEl(r,c).classList.add("sel"));AudioSys.select(cells.length);}
+function submitSelection(){
+ if(!dragCells.length)return;
+ const str=dragCells.map(([r,c])=>puzzle.grid[r][c]).join("");
+ const rev=str.split("").reverse().join("");
+ const idx=puzzle.placements.findIndex(p=>!p.found&&(p.word===str||p.word===rev));
+ if(idx>=0){const p=puzzle.placements[idx];p.found=true;paintFound(p,idx);
+  save.coins+=10+p.word.length*2;persist();updateHUD();renderWords();
+  AudioSys.found();setTimeout(()=>AudioSys.coin(),250);
+  $("msg").textContent="🎉 Found "+p.word+"! +"+(10+p.word.length*2)+" coins";
+  if(puzzle.placements.every(x=>x.found))setTimeout(winLevel,650);
+ }else if(str.length>1){AudioSys.bad();$("msg").textContent="Not a hidden word — keep tracking!";}
+ clearSel();dragStart=null;
+}
+function winLevel(){
+ playing=false;CG.gameplayStop();
+ const stars=hintsUsed===0?3:hintsUsed<=2?2:1;
+ let bonus=40+save.level*5,extra="";
+ if(mode==="daily"){
+  const t=todayStr();
+  if(save.daily.last!==t){const y=new Date(Date.now()-864e5);
+   const ys=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+   save.daily.streak=save.daily.last===ys?save.daily.streak+1:1;save.daily.last=t;}
+  bonus=100;extra=" Daily streak: 🔥"+save.daily.streak;
+ }else{save.stars[save.level]=Math.max(save.stars[save.level]||0,stars);save.level++;}
+ save.coins+=bonus;persist();updateHUD();
+ $("winTitle").textContent=mode==="daily"?"Daily Complete!":"Level Complete!";
+ $("winStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
+ $("winText").textContent="Bonus +"+bonus+" coins."+extra+(hintsUsed?" Hints used: "+hintsUsed:" No hints — master tracker!");
+ $("nextBtn").textContent=mode==="daily"?"Play Levels ▶":"Next Level ▶";
+ $("winOv").classList.add("show");confetti();
+}
+function confetti(){const colors=["#f4a900","#7fb069","#e07a5f","#ffd98a","#5e8b7e"];
+ for(let i=0;i<50;i++){const d=document.createElement("div");d.className="confetti";
+  d.style.background=colors[i%5];d.style.left=Math.random()*100+"vw";d.style.top="-20px";
+  document.body.appendChild(d);
+  d.animate([{transform:"translateY(0) rotate(0)"},{transform:`translateY(${innerHeight+40}px) rotate(${Math.random()*540}deg)`}],
+   {duration:1600+Math.random()*1200,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>d.remove();}}
+function doHint(){
+ const p=puzzle.placements.find(x=>!x.found);if(!p)return;
+ hintsUsed++;const[r,c]=p.cells[0],e=cellEl(r,c);
+ e.classList.add("hint");setTimeout(()=>e.classList.remove("hint"),2600);
+ $("msg").textContent="💡 "+p.word+" starts at the glowing letter.";
+ hintReadyAt=Date.now()+20000;tickHint();
+}
+function tickHint(){
+ const left=Math.ceil((hintReadyAt-Date.now())/1000);
+ if(left>0){$("hintBtn").textContent="💡 "+left+"s";setTimeout(tickHint,500);}
+ else $("hintBtn").textContent="💡 Hint";
+}
+
+/* ===== Camp shop ===== */
+function renderCamp(){
+ $("campCoins").textContent="🪙 "+save.coins+" coins";
+ $("campStrip2").textContent=save.camp.map(i=>CAMP[i][0]).join(" ")||"An empty clearing…";
+ const sh=$("shop");sh.innerHTML="";
+ CAMP.forEach((it,i)=>{const owned=save.camp.includes(i);
+  const d=document.createElement("div");d.className="item";
+  d.innerHTML=`${it[0]} ${it[1]}<button ${owned||save.coins<it[2]?"disabled":""}>${owned?"Owned ✓":"Buy · 🪙"+it[2]}</button>`;
+  d.querySelector("button").onclick=()=>{if(save.coins>=it[2]&&!owned){
+   save.coins-=it[2];save.camp.push(i);persist();updateHUD();renderCamp();AudioSys.coin();}};
+  sh.appendChild(d);});
+}
+
+/* ===== Input ===== */
+const board=$("board");
+function cellFromEvent(e){const t=document.elementFromPoint(e.clientX,e.clientY);
+ if(t&&t.classList&&t.classList.contains("cell"))return[+t.dataset.r,+t.dataset.c];return null;}
+board.addEventListener("pointerdown",e=>{if(!playing)return;AudioSys.ensure();
+ const cell=cellFromEvent(e);if(!cell)return;e.preventDefault();
+ board.setPointerCapture&&e.pointerId!==undefined&&board.setPointerCapture(e.pointerId);
+ dragStart=cell;showSel([cell]);});
+board.addEventListener("pointermove",e=>{if(!dragStart||!playing)return;
+ const cell=cellFromEvent(e);if(!cell)return;
+ showSel(lineCells(dragStart[0],dragStart[1],cell[0],cell[1],puzzle.size));});
+board.addEventListener("pointerup",()=>{if(playing)submitSelection();});
+board.addEventListener("pointercancel",()=>{clearSel();dragStart=null;});
+
+/* ===== Buttons ===== */
+function hide(id){$(id).classList.remove("show");}
+function show(id){$(id).classList.add("show");}
+$("playBtn").onclick=()=>{hide("titleOv");startLevel(save.level,false);};
+$("dailyBtn").onclick=()=>{hide("titleOv");startLevel(save.level,true);};
+$("howBtn").onclick=()=>show("howOv");
+$("titleCampBtn").onclick=()=>{renderCamp();show("campOv");};
+$("campBtn").onclick=()=>{renderCamp();show("campOv");};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>hide(b.dataset.close));
+$("menuBtn").onclick=()=>{if(playing)CG.gameplayStop();playing=false;updateHUD();show("titleOv");};
+$("shuffleBtn").onclick=()=>{if(playing)reshuffle();};
+$("hintBtn").onclick=()=>{
+ if(!playing)return;
+ if(Date.now()>=hintReadyAt)doHint();
+ else CG.rewarded(ok=>{if(ok){hintReadyAt=0;doHint();}else $("msg").textContent="Hint recharging…";});
+};
+$("nextBtn").onclick=()=>{hide("winOv");CG.midgame(()=>startLevel(save.level,false));};
+$("winMenuBtn").onclick=()=>{hide("winOv");updateHUD();show("titleOv");};
+$("musicBtn").onclick=()=>{save.music=!save.music;persist();
+ $("musicBtn").textContent=save.music?"♫":"♫̸";
+ if(save.music)AudioSys.startMusic();else AudioSys.stopMusic();};
+$("sfxBtn").onclick=()=>{save.sfx=!save.sfx;persist();
+ $("sfxBtn").textContent=save.sfx?"♪":"♪̸";};
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)AudioSys.stopMusic();else if(playing)AudioSys.startMusic();});
+let resizeT;addEventListener("resize",()=>{clearTimeout(resizeT);
+ resizeT=setTimeout(()=>{if(puzzle)renderBoard();},150);});
+
+/* ===== Boot (preview board behind title) ===== */
+$("musicBtn").textContent=save.music?"♫":"♫̸";
+$("sfxBtn").textContent=save.sfx?"♪":"♪̸";
+updateHUD();
+const bootCfg=levelConfig(save.level);
+puzzle=generatePuzzle(seedFor(save.level),bootCfg.size,bootCfg.category,bootCfg.count);
+renderBoard();renderWords();
+$("levelPill").textContent="Level "+save.level;
+$("cat").textContent="Theme: "+bootCfg.category;
+CG.init();
+</script>
+</body></html>

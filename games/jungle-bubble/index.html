@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jungle Bubble Pop</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b2e1a;font-family:"Trebuchet MS",Verdana,sans-serif;color:#fff8e1}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+#hud{display:flex;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(#14532d,#0b2e1a);border-bottom:3px solid #b45309;z-index:5;flex-wrap:nowrap}
+.pill{background:#052e16cc;border:2px solid #65a30d;border-radius:999px;padding:4px 10px;font-weight:800;font-size:14px;white-space:nowrap}
+#goal{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
+button{font:inherit;font-weight:800;border:2px solid #92400e;background:linear-gradient(#fbbf24,#d97706);color:#451a03;border-radius:12px;padding:7px 12px;cursor:pointer;box-shadow:0 3px 0 #78350f}
+button:active{transform:translateY(2px);box-shadow:none}
+.icon{width:40px;height:40px;padding:0;border-radius:50%;font-size:17px;flex:none}
+#stage{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#052e1688;z-index:6;padding:12px}
+.overlay.on{display:flex}
+.card{background:linear-gradient(#fef3c7,#fde68a);color:#451a03;border:4px solid #92400e;border-radius:22px;padding:20px;max-width:480px;width:100%;max-height:92%;overflow:auto;text-align:center;box-shadow:0 12px 40px #000a}
+.card h1{font-size:clamp(30px,7vw,52px);color:#166534;text-shadow:2px 2px 0 #fbbf24;letter-spacing:.5px}
+.card h2{color:#166534;margin-bottom:8px}
+.card p{margin:8px 0;line-height:1.45;font-weight:600}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.big{font-size:20px;padding:12px 26px;border-radius:16px}
+.shop{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.shop div{background:#fffbeb;border:2px solid #d97706;border-radius:12px;padding:8px;font-weight:700;font-size:14px}
+.shop button{margin-top:5px;padding:5px 10px}
+@media(max-width:430px){.pill{font-size:12px;padding:3px 7px}.icon{width:36px;height:36px}}
+</style></head><body>
+<div id="wrap">
+<div id="hud">
+ <button class="icon" id="btnMenu" title="Menu">⌂</button>
+ <div class="pill" id="goal">Jungle Bubble Pop</div>
+ <div class="pill" id="coins">🪙 0</div>
+ <button class="icon" id="btnMusic" title="Music">♫</button>
+ <button class="icon" id="btnSound" title="Sound">♪</button>
+ <button class="icon" id="btnPause" title="Pause">⏸</button>
+</div>
+<div id="stage">
+<canvas id="cv"></canvas>
+<div class="overlay on" id="ovTitle"><div class="card">
+<h1>🌿 Jungle<br>Bubble Pop 🫧</h1>
+<p>Aim glossy fruit bubbles, match 3 or more to pop them, and drop whole hanging clusters. Rescue the golden totems hidden in the canopy!</p>
+<p><b>No lives. No timers.</b> Free retries, an honest aim guide, and special bomb, rainbow &amp; lightning bubbles.</p>
+<div class="row"><button class="big" id="btnPlay">▶ Play</button><button class="big" id="btnDaily">☀ Daily</button></div>
+<div class="row"><button id="btnTemple">🛕 Temple</button><button id="btnHelp">? How to play</button></div>
+<p id="titleInfo"></p>
+</div></div>
+<div class="overlay" id="ovPause"><div class="card"><h2>⏸ Paused</h2>
+<div class="row"><button class="big" id="btnResume">Resume</button><button id="btnRestart">↻ Restart level</button><button id="btnQuit">Menu</button></div></div></div>
+<div class="overlay" id="ovWin"><div class="card"><h2 id="winTitle">🎉 Level clear!</h2><p id="winText"></p>
+<div class="row"><button class="big" id="btnNext">Next level ▶</button><button id="btnBonus">🎬 +50 coins</button></div></div></div>
+<div class="overlay" id="ovFail"><div class="card"><h2>🌧 The canopy closed in</h2><p>No lives lost — retry free, or take extra shots and push the canopy back up.</p>
+<div class="row"><button class="big" id="btnRetry">↻ Free retry</button><button id="btnExtra">🎬 +10 shots</button><button id="btnFailMenu">Menu</button></div></div></div>
+<div class="overlay" id="ovTemple"><div class="card"><h2>🛕 Jungle Temple</h2><p id="templeCoins"></p><div class="shop" id="shop"></div>
+<div class="row"><button id="btnTempleClose">Close</button></div></div></div>
+<div class="overlay" id="ovHelp"><div class="card"><h2>How to play</h2>
+<p>Move mouse / finger to aim — the dotted guide shows the true path, including one wall bounce. Click / tap / release to shoot.</p>
+<p>Match <b>3+ fruit bubbles</b> of a color to pop them. Bubbles left hanging with nothing above them fall for bonus coins.</p>
+<p>Tap the <b>next bubble</b> (or press S / right-click) to swap. 💣 Bomb blasts an area · 🌈 Rainbow pops the biggest neighboring color · ⚡ Lightning zaps a row &amp; column.</p>
+<p>The canopy ceiling sinks slowly every 8 shots — generous, and extra shots push it back. Golden ★ totems must be popped or dropped to rescue them.</p>
+<div class="row"><button id="btnHelpClose">Got it</button></div></div></div>
+</div></div>
+<script>
+"use strict";
+/* ===== CrazyGames SDK (isolated, swappable per portal) ===== */
+const CG={sdk:null,ready:false,
+ init(){try{const s=window.CrazyGames&&window.CrazyGames.SDK;if(!s)return;
+  Promise.resolve(s.init()).then(()=>{this.sdk=s;this.ready=true;try{s.game.loadingStop()}catch(e){}}).catch(()=>{});
+ }catch(e){}},
+ start(){try{this.ready&&this.sdk.game.gameplayStart()}catch(e){}},
+ stop(){try{this.ready&&this.sdk.game.gameplayStop()}catch(e){}},
+ midgame(cb){if(!this.ready)return cb&&cb();let done=false;const f=()=>{if(!done){done=true;cb&&cb()}};
+  try{this.sdk.ad.requestAd("midgame",{adFinished:f,adError:f,adStarted:()=>{}})}catch(e){f()}setTimeout(f,8000)},
+ rewarded(cb){if(!this.ready)return cb&&cb(true);let done=false;const f=ok=>{if(!done){done=true;cb&&cb(ok)}};
+  try{this.sdk.ad.requestAd("rewarded",{adFinished:()=>f(true),adError:()=>f(false),adStarted:()=>{}})}catch(e){f(false)}setTimeout(()=>f(false),30000)},
+ save(d){try{this.ready&&this.sdk.data.setItem("jungleBubbleSaveV1",JSON.stringify(d))}catch(e){}},
+ load(){try{const v=this.ready&&this.sdk.data.getItem("jungleBubbleSaveV1");return v?JSON.parse(v):null}catch(e){return null}}};
+
+/* ===== Save ===== */
+const SAVE_KEY="jungleBubbleSaveV1";
+let save={level:1,coins:60,temple:0,best:0,streak:0,lastDaily:"",music:true,sound:true};
+try{const raw=localStorage.getItem(SAVE_KEY);if(raw)save=Object.assign(save,JSON.parse(raw))}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}CG.save(save)}
+const TEMPLE=["Stone Steps","Carved Gate","Torch Posts","Vine Arch","Drum Circle","Jade Fountain","Totem Pair","Canopy Bridge","Sun Disc","Golden Dome","Rainbow Falls","Grand Temple"];
+const templeCost=i=>80+i*70;
+
+/* ===== Audio: tribal drums + marimba (procedural) ===== */
+const AU={ctx:null,master:null,step:0,nextT:0,timer:null,
+ init(){if(this.ctx)return;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination);
+  this.nextT=this.ctx.currentTime+.1;this.timer=setInterval(()=>this.schedule(),80)}catch(e){}},
+ drum(t,f,v,d){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type="sine";
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.45,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g).connect(this.master);o.start(t);o.stop(t+d+.02)},
+ shaker(t,v){const len=this.ctx.sampleRate*.05,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),ch=buf.getChannelData(0);
+  for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+  const s=this.ctx.createBufferSource();s.buffer=buf;const f=this.ctx.createBiquadFilter();f.type="highpass";f.frequency.value=6000;
+  const g=this.ctx.createGain();g.gain.value=v;s.connect(f).connect(g).connect(this.master);s.start(t)},
+ pluck(t,f,v){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type="triangle";o.frequency.value=f;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);
+  o.connect(g).connect(this.master);o.start(t);o.stop(t+.4)},
+ schedule(){if(!this.ctx||!save.music||document.hidden)return;const spb=60/96/2; // 8th notes @96bpm
+  while(this.nextT<this.ctx.currentTime+.25){const s=this.step%16,t=this.nextT;
+   if(s%8===0)this.drum(t,110,.5,.35); if(s===6||s===14)this.drum(t,82,.45,.4);
+   if(s===4||s===12)this.drum(t,180,.25,.18); if(s%2===1)this.shaker(t,.06);
+   const scale=[261.6,293.7,329.6,392,440,523.3];const mel=[0,-1,2,-1,4,-1,2,1,0,-1,2,-1,5,4,2,-1];
+   if(mel[s]>=0)this.pluck(t,scale[mel[s]],.10);
+   this.step++;this.nextT+=spb}},
+ sfx(f,d,type,v,slide){if(!this.ctx||!save.sound)return;const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
+  g.gain.setValueAtTime(v||.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g).connect(this.master);o.start(t);o.stop(t+d+.02)},
+ shoot(){this.sfx(500,.15,"sine",.12,900)}, stick(){this.sfx(220,.08,"triangle",.15)},
+ pop(n){this.sfx(520+n*40,.18,"sine",.2,1040+n*60)}, drop(){this.sfx(300,.3,"sine",.15,90)},
+ boom(){this.sfx(120,.5,"sawtooth",.25,40)}, zap(){this.sfx(1400,.25,"square",.1,200)},
+ win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>this.sfx(f,.3,"triangle",.2),i*110))}};
+
+/* ===== Core logic (testable) ===== */
+const COLS=11,MAXROWS=16;
+const FRUITS=[
+ {name:"Berry",c1:"#fda4af",c2:"#e11d48",sym:"♥"},
+ {name:"Orange",c1:"#fed7aa",c2:"#ea580c",sym:"●"},
+ {name:"Banana",c1:"#fef08a",c2:"#ca8a04",sym:"★"},
+ {name:"Lime",c1:"#bbf7d0",c2:"#16a34a",sym:"✿"},
+ {name:"Blueberry",c1:"#bfdbfe",c2:"#2563eb",sym:"◆"},
+ {name:"Grape",c1:"#e9d5ff",c2:"#9333ea",sym:"▲"}];
+function mulberry(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function neighbors(r,c){const o=r%2?[[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]]:[[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]];
+ return o.map(([dr,dc])=>[r+dr,c+dc]).filter(([rr,cc])=>rr>=0&&rr<MAXROWS&&cc>=0&&cc<COLS)}
+function emptyGrid(){return Array.from({length:MAXROWS},()=>Array(COLS).fill(null))}
+function findCluster(grid,r,c){const cell=grid[r]&&grid[r][c];if(!cell||cell.color<0)return[];
+ const seen=new Set([r+","+c]),stack=[[r,c]],out=[];
+ while(stack.length){const[cr,cc]=stack.pop();out.push([cr,cc]);
+  for(const[nr,nc]of neighbors(cr,cc)){const k=nr+","+nc,n=grid[nr][nc];
+   if(n&&n.color===cell.color&&!seen.has(k)){seen.add(k);stack.push([nr,nc])}}}
+ return out}
+function hanging(grid){const anchored=new Set(),stack=[];
+ for(let c=0;c<COLS;c++)if(grid[0][c]){anchored.add("0,"+c);stack.push([0,c])}
+ while(stack.length){const[r,c]=stack.pop();
+  for(const[nr,nc]of neighbors(r,c)){const k=nr+","+nc;
+   if(grid[nr][nc]&&!anchored.has(k)){anchored.add(k);stack.push([nr,nc])}}}
+ const out=[];for(let r=0;r<MAXROWS;r++)for(let c=0;c<COLS;c++)
+  if(grid[r][c]&&!anchored.has(r+","+c))out.push([r,c]);return out}
+function genLevel(level,seed){
+ const rnd=mulberry(seed),colors=Math.min(3+Math.floor((level-1)/3),6);
+ const rows=Math.min(5+Math.floor(level/2),9),grid=emptyGrid();
+ const rescueGoal=level%3===0;let totems=0;
+ for(let r=0;r<rows;r++)for(let c=0;c<COLS;c++){
+  if(r>1&&rnd()<Math.max(0,.16-level*.004))continue; // holes, fewer later
+  // bias to neighbor color -> clusters exist, levels honestly clearable
+  let color=Math.floor(rnd()*colors);
+  const left=c>0?grid[r][c-1]:null,up=r>0?grid[r-1][c]:null;
+  if(left&&rnd()<.45)color=left.color;else if(up&&rnd()<.35)color=up.color;
+  grid[r][c]={color,totem:false};}
+ if(rescueGoal){ // plant totems deep in canopy
+  for(let i=0;i<3;i++){const r=rows-1-Math.floor(rnd()*2),c=1+Math.floor(rnd()*9);
+   if(grid[r][c]&&!grid[r][c].totem){grid[r][c].totem=true;totems++}}
+  if(!totems){grid[rows-1][5].totem=true;totems=1}}
+ let count=0;grid.forEach(row=>row.forEach(x=>x&&count++));
+ return{grid,colors,rows,rescueGoal,totems,count,
+  shots:Math.max(24,Math.ceil(count*.75)+14)}}
+function colorsOnBoard(grid){const s=new Set();grid.forEach(r=>r.forEach(x=>x&&s.add(x.color)));return[...s]}
+function pickBubble(grid,colors,rnd){
+ const roll=rnd();if(roll<.035)return{type:"bomb"};if(roll<.07)return{type:"rainbow"};if(roll<.10)return{type:"lightning"};
+ const present=colorsOnBoard(grid);
+ const pool=present.length&&rnd()<.88?present:Array.from({length:colors},(_,i)=>i);
+ return{type:"fruit",color:pool[Math.floor(rnd()*pool.length)]}}
+
+/* ===== Game state ===== */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+let W=0,H=0,R=20,boardW=0,boardX=0,ceilY=0,shooterY=0;
+const G={mode:"title",level:1,daily:false,grid:emptyGrid(),colors:3,shots:30,shotsUsed:0,
+ ceiling:0,cur:{type:"fruit",color:0},next:{type:"fruit",color:1},proj:null,aim:-Math.PI/2,
+ particles:[],fallers:[],floaters:[],score:0,popped:0,rescued:0,totems:0,rescueGoal:false,
+ paused:false,over:false,rnd:Math.random,shake:0,bonusUsed:false};
+function layout(){const st=document.getElementById("stage"),rect=st.getBoundingClientRect();
+ const dpr=Math.min(devicePixelRatio||1,2);
+ W=rect.width;H=rect.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ // crop-safe: board width capped, centered, essential UI away from edges
+ boardW=Math.min(W*.96,H*.78,520);R=boardW/((COLS+.5)*2);boardX=(W-boardW)/2;
+ ceilY=14+G.ceiling*R*1.73;shooterY=H-Math.max(64,R*2.6)}
+addEventListener("resize",layout);
+function cellXY(r,c){return{x:boardX+R*2*(c+.5+(r%2?.5:0)),y:ceilY+R+r*R*1.73}}
+function deadlineY(){return shooterY-R*3.2}
+function updateHUD(){document.getElementById("coins").textContent="🪙 "+save.coins;
+ const g=document.getElementById("goal");
+ if(G.mode!=="play"){g.textContent="Jungle Bubble Pop";return}
+ const left=G.grid.flat().filter(Boolean).length;
+ g.textContent=(G.daily?"☀ Daily":"Lv "+G.level)+" · "+
+  (G.rescueGoal?("★ Rescue "+G.rescued+"/"+G.totems):("🫧 "+left+" left"))+
+  " · 🎯 "+G.shots+" · ⭐ "+G.score}
+function show(id){document.querySelectorAll(".overlay").forEach(o=>o.classList.toggle("on",o.id===id))}
+function startLevel(level,daily){
+ G.level=level;G.daily=!!daily;G.mode="play";G.paused=false;G.over=false;G.bonusUsed=false;
+ const seed=daily?Number(new Date().toISOString().slice(0,10).replace(/-/g,"")):level*7919+13;
+ const L=genLevel(level,seed);G.grid=L.grid;G.colors=L.colors;G.shots=L.shots;
+ G.rescueGoal=L.rescueGoal;G.totems=L.totems;G.rescued=0;G.popped=0;G.score=0;
+ G.ceiling=0;G.shotsUsed=0;G.proj=null;G.particles=[];G.fallers=[];G.floaters=[];
+ G.rnd=mulberry(seed^0x9e37);
+ G.cur=pickBubble(G.grid,G.colors,G.rnd);G.next=pickBubble(G.grid,G.colors,G.rnd);
+ layout();show("");updateHUD();CG.start()}
+function swap(){if(G.proj||G.mode!=="play")return;[G.cur,G.next]=[G.next,G.cur];AU.stick()}
+function shoot(){if(G.mode!=="play"||G.paused||G.over||G.proj||G.shots<=0)return;
+ const sx=W/2,sy=shooterY,sp=Math.max(620,H*1.15);
+ G.proj={x:sx,y:sy,vx:Math.cos(G.aim)*sp,vy:Math.sin(G.aim)*sp,bub:G.cur};
+ G.cur=G.next;G.next=pickBubble(G.grid,G.colors,G.rnd);
+ G.shots--;G.shotsUsed++;AU.shoot();updateHUD()}
+function snapCell(x,y){let best=null,bd=1e9;
+ for(let r=0;r<MAXROWS;r++)for(let c=0;c<COLS;c++){if(G.grid[r][c])continue;
+  if(r>0&&!neighbors(r,c).some(([nr,nc])=>G.grid[nr][nc]))continue;
+  const p=cellXY(r,c),d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;best=[r,c]}}
+ return best}
+function burst(x,y,color,n){for(let i=0;i<(n||14);i++){const a=Math.random()*6.28,s=60+Math.random()*220;
+ G.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,life:.6,color,r:2+Math.random()*4})}}
+function floater(x,y,text,color){G.floaters.push({x,y,text,color:color||"#fef08a",life:1.1})}
+function removeCells(cells,perCoin,label){
+ let coins=0;for(const[r,c]of cells){const cell=G.grid[r][c];if(!cell)continue;
+  const p=cellXY(r,c);burst(p.x,p.y,FRUITS[cell.color].c2,10);
+  if(cell.totem){G.rescued++;floater(p.x,p.y,"★ Rescued!","#fde047");coins+=25}
+  G.grid[r][c]=null;G.popped++;coins+=perCoin}
+ if(coins){save.coins+=coins;G.score+=coins*10;
+  if(label)floater(W/2,H*.4,label+" +"+coins+"🪙")}
+ persist();updateHUD();return coins}
+function dropHanging(){const cells=hanging(G.grid);if(!cells.length)return 0;
+ let coins=0;for(const[r,c]of cells){const cell=G.grid[r][c],p=cellXY(r,c);
+  G.fallers.push({x:p.x,y:p.y,vy:40,color:cell.color,totem:cell.totem,rot:0});
+  if(cell.totem){G.rescued++;coins+=25}
+  G.grid[r][c]=null;G.popped++;coins+=3}
+ save.coins+=coins;G.score+=coins*10;AU.drop();
+ floater(W/2,H*.32,"🍃 Cluster drop +"+coins+"🪙","#bbf7d0");persist();updateHUD();return coins}
+function resolveLanding(r,c,bub){
+ const p=cellXY(r,c);
+ if(bub.type==="bomb"){AU.boom();G.shake=8;const cells=[];
+  for(let rr=0;rr<MAXROWS;rr++)for(let cc=0;cc<COLS;cc++)if(G.grid[rr][cc]){
+   const q=cellXY(rr,cc);if(Math.hypot(q.x-p.x,q.y-p.y)<R*4.4)cells.push([rr,cc])}
+  burst(p.x,p.y,"#f97316",36);removeCells(cells,2,"💣 Boom!");dropHanging();afterShot();return}
+ if(bub.type==="lightning"){AU.zap();const cells=[];
+  for(let cc=0;cc<COLS;cc++)if(G.grid[r][cc])cells.push([r,cc]);
+  for(let rr=0;rr<MAXROWS;rr++)if(rr!==r&&G.grid[rr][c])cells.push([rr,c]);
+  removeCells(cells,2,"⚡ Zap!");dropHanging();afterShot();return}
+ if(bub.type==="rainbow"){ // pop biggest neighboring color cluster
+  let best=[];for(const[nr,nc]of neighbors(r,c))if(G.grid[nr][nc]){
+   const cl=findCluster(G.grid,nr,nc);if(cl.length>best.length)best=cl}
+  if(best.length){AU.pop(best.length);removeCells(best,2,"🌈 Rainbow!");dropHanging()}
+  else floater(p.x,p.y,"🌈 fizzle","#e9d5ff");
+  afterShot();return}
+ G.grid[r][c]={color:bub.color,totem:false};AU.stick();
+ const cluster=findCluster(G.grid,r,c);
+ if(cluster.length>=3){AU.pop(cluster.length);
+  removeCells(cluster,2,cluster.length>=6?"🎉 Big pop!":"Pop!");dropHanging()}
+ afterShot()}
+function afterShot(){
+ const left=G.grid.flat().filter(Boolean).length;
+ const won=G.rescueGoal?G.rescued>=G.totems:left===0;
+ if(won)return winLevel();
+ // generous ceiling: sinks half-row every 8 shots
+ if(G.shotsUsed%8===0){G.ceiling=Math.min(G.ceiling+.5,4);layout();
+  floater(W/2,60,"🌿 Canopy sinks…","#bbf7d0")}
+ let lowest=0;for(let r=0;r<MAXROWS;r++)if(G.grid[r].some(Boolean))lowest=r;
+ if(cellXY(lowest,0).y+R>deadlineY()||G.shots<=0)return failLevel();
+ updateHUD()}
+function winLevel(){G.over=true;CG.stop();AU.win();
+ const bonus=30+G.shots*2;save.coins+=bonus;G.score+=bonus*10;
+ if(G.daily){const today=new Date().toISOString().slice(0,10);
+  if(save.lastDaily!==today){save.streak++;save.lastDaily=today;save.coins+=50}}
+ else if(G.level>=save.level)save.level=G.level+1;
+ save.best=Math.max(save.best,G.score);persist();updateHUD();
+ document.getElementById("winTitle").textContent=G.daily?"☀ Daily clear!":"🎉 Level "+G.level+" clear!";
+ document.getElementById("winText").textContent="Score ⭐ "+G.score+" · Bonus +"+bonus+"🪙"+
+  (G.daily?" · Daily +50🪙 · Streak 🔥 "+save.streak:"")+" · Coins 🪙 "+save.coins;
+ document.getElementById("btnNext").textContent=G.daily?"▶ Play level "+save.level:"Next level ▶";
+ document.getElementById("btnBonus").style.display=G.bonusUsed?"none":"";
+ show("ovWin");confetti()}
+function failLevel(){G.over=true;CG.stop();show("ovFail")}
+function confetti(){for(let i=0;i<90;i++)G.particles.push({x:Math.random()*W,y:-10-Math.random()*H*.3,
+ vx:(Math.random()-.5)*80,vy:120+Math.random()*180,life:2.2,
+ color:FRUITS[i%6].c2,r:3+Math.random()*4})}
+function stepProj(dt){const p=G.proj;if(!p)return;
+ const steps=4;for(let i=0;i<steps;i++){p.x+=p.vx*dt/steps;p.y+=p.vy*dt/steps;
+  if(p.x<boardX+R){p.x=boardX+R;p.vx=Math.abs(p.vx)}
+  if(p.x>boardX+boardW-R){p.x=boardX+boardW-R;p.vx=-Math.abs(p.vx)}
+  let hit=p.y<=ceilY+R;
+  if(!hit)for(let r=0;r<MAXROWS&&!hit;r++)for(let c=0;c<COLS;c++)if(G.grid[r][c]){
+   const q=cellXY(r,c);if(Math.hypot(q.x-p.x,q.y-p.y)<R*1.82){hit=true;break}}
+  if(hit){const cell=snapCell(p.x,p.y);G.proj=null;
+   if(cell)resolveLanding(cell[0],cell[1],p.bub);else afterShot();return}}}
+
+/* ===== Drawing ===== */
+function drawBubble(x,y,r,bub,alpha){ctx.save();ctx.globalAlpha=alpha==null?1:alpha;
+ let c1,c2,sym;
+ if(bub.type==="bomb"){c1="#78716c";c2="#1c1917";sym="💣"}
+ else if(bub.type==="rainbow"){const g=ctx.createLinearGradient(x-r,y-r,x+r,y+r);
+  ["#ef4444","#f59e0b","#eab308","#22c55e","#3b82f6","#a855f7"].forEach((c,i)=>g.addColorStop(i/5,c));
+  c1=g;c2="#fff";sym="🌈"}
+ else if(bub.type==="lightning"){c1="#fef9c3";c2="#eab308";sym="⚡"}
+ else{const f=FRUITS[bub.color];c1=f.c1;c2=f.c2;sym=f.sym}
+ const g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.15,x,y,r);
+ g.addColorStop(0,"#ffffff");g.addColorStop(.35,c1);g.addColorStop(1,c2);
+ ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fillStyle=g;ctx.fill();
+ ctx.lineWidth=Math.max(1.5,r*.07);ctx.strokeStyle="#052e16aa";ctx.stroke();
+ // leaf on fruit bubbles
+ if(!bub.type||bub.type==="fruit"){ctx.fillStyle="#16a34a";ctx.beginPath();
+  ctx.ellipse(x+r*.32,y-r*.82,r*.34,r*.16,-.6,0,6.29);ctx.fill()}
+ ctx.fillStyle="#ffffffee";ctx.beginPath();
+ ctx.ellipse(x-r*.38,y-r*.45,r*.28,r*.15,-.7,0,6.29);ctx.fill();
+ ctx.fillStyle=bub.type?"#fff":"#052e16cc";ctx.font="bold "+(r*.85)+"px sans-serif";
+ ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(sym,x,y+r*.06);
+ if(bub.totem){ctx.fillStyle="#fde047";ctx.font="bold "+(r*1.05)+"px sans-serif";
+  ctx.strokeStyle="#92400e";ctx.lineWidth=2;ctx.strokeText("★",x,y);ctx.fillText("★",x,y)}
+ ctx.restore()}
+function drawBackground(t){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#14532d");g.addColorStop(.55,"#166534");g.addColorStop(1,"#052e16");
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // sun rays through canopy
+ ctx.save();ctx.globalAlpha=.10;ctx.fillStyle="#fde047";
+ for(let i=0;i<5;i++){ctx.beginPath();const x=W*(.12+i*.19)+Math.sin(t*.0002+i)*18;
+  ctx.moveTo(x,0);ctx.lineTo(x+50,0);ctx.lineTo(x+150,H);ctx.lineTo(x+40,H);ctx.fill()}ctx.restore();
+ // distant temple silhouette
+ ctx.fillStyle="#052e16aa";const tx=W/2,ty=H*.97;
+ ctx.beginPath();ctx.moveTo(tx-190,ty);ctx.lineTo(tx-120,ty-120);ctx.lineTo(tx-70,ty-120);
+ ctx.lineTo(tx-40,ty-210);ctx.lineTo(tx+40,ty-210);ctx.lineTo(tx+70,ty-120);
+ ctx.lineTo(tx+120,ty-120);ctx.lineTo(tx+190,ty);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(tx,ty-228,13,0,6.29);ctx.fill();
+ // leaves frame (edges only, crop-safe: nothing essential)
+ for(let i=0;i<26;i++){const side=i%2,x=side?W-8-Math.sin(i*7)*22:8+Math.cos(i*5)*22,
+   y=(i*97)%Math.max(H,1);ctx.save();ctx.translate(x,y);ctx.rotate(side?2.4:.7);
+   ctx.fillStyle=i%3?"#15803d":"#65a30d";ctx.beginPath();
+   ctx.ellipse(0,0,30,11,0,0,6.29);ctx.fill();ctx.restore()}
+ // tribal border top
+ ctx.fillStyle="#78350f";ctx.fillRect(boardX-4,0,boardW+8,10);
+ ctx.fillStyle="#f59e0b";for(let x=boardX;x<boardX+boardW;x+=24){
+  ctx.beginPath();ctx.moveTo(x,10);ctx.lineTo(x+12,1);ctx.lineTo(x+24,10);ctx.fill()}}
+function aimPoints(){let x=W/2,y=shooterY,vx=Math.cos(G.aim),vy=Math.sin(G.aim);
+ const pts=[];for(let i=0;i<260;i++){x+=vx*7;y+=vy*7;
+  if(x<boardX+R||x>boardX+boardW-R)vx=-vx;
+  if(y<=ceilY+R)break;
+  let hit=false;for(let r=0;r<MAXROWS&&!hit;r++)for(let c=0;c<COLS;c++)if(G.grid[r][c]){
+   const q=cellXY(r,c);if(Math.hypot(q.x-x,q.y-y)<R*1.82)hit=true}
+  if(i%3===0)pts.push([x,y]);if(hit)break}
+ return pts}
+let lastT=0;
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.033,(t-lastT)/1000||.016);lastT=t;
+ if(!W)layout();
+ ctx.save();if(G.shake>0){ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);G.shake*=.85;if(G.shake<.3)G.shake=0}
+ drawBackground(t);
+ // board backing
+ ctx.fillStyle="#052e1655";ctx.beginPath();
+ ctx.roundRect(boardX-6,ceilY-8,boardW+12,deadlineY()-ceilY+16,18);ctx.fill();
+ // deadline vine
+ ctx.strokeStyle="#f59e0baa";ctx.setLineDash([8,7]);ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(boardX,deadlineY());ctx.lineTo(boardX+boardW,deadlineY());ctx.stroke();ctx.setLineDash([]);
+ for(let r=0;r<MAXROWS;r++)for(let c=0;c<COLS;c++){const cell=G.grid[r][c];if(!cell)continue;
+  const p=cellXY(r,c);drawBubble(p.x,p.y,R*.96,{type:"fruit",color:cell.color,totem:cell.totem})}
+ if(G.mode==="play"&&!G.paused&&!G.over){
+  if(!G.proj){ctx.fillStyle="#ffffff";aimPoints().forEach(([x,y],i)=>{
+   ctx.globalAlpha=.85-i*.012;ctx.beginPath();ctx.arc(x,y,3.4,0,6.29);ctx.fill()});ctx.globalAlpha=1}
+  // shooter: carved totem base
+  const sx=W/2,sy=shooterY;
+  ctx.fillStyle="#92400e";ctx.beginPath();ctx.roundRect(sx-R*1.25,sy+R*.55,R*2.5,R*1.5,8);ctx.fill();
+  ctx.fillStyle="#f59e0b";ctx.font="bold "+R+"px sans-serif";ctx.textAlign="center";
+  ctx.fillText("▲",sx,sy+R*1.45);
+  ctx.strokeStyle="#fbbf24";ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(G.aim)*R*1.9,sy+Math.sin(G.aim)*R*1.9);ctx.stroke();
+  drawBubble(sx,sy,R,G.cur);
+  // next bubble (tap to swap)
+  const nx=Math.min(W-R*1.6,sx+R*3.4);
+  ctx.fillStyle="#fef3c7";ctx.font="bold 12px sans-serif";ctx.fillText("NEXT ↻",nx,sy-R*1.55);
+  drawBubble(nx,sy,R*.78,G.next);
+  G.nextXY={x:nx,y:sy};
+ }
+ if(G.proj&&!G.paused){stepProj(dt);if(G.proj)drawBubble(G.proj.x,G.proj.y,R,G.proj.bub)}
+ // fallers / particles / floaters
+ G.fallers=G.fallers.filter(f=>f.y<H+R*2);for(const f of G.fallers){
+  if(!G.paused){f.vy+=900*dt;f.y+=f.vy*dt;f.rot+=dt*3}
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);
+  drawBubble(0,0,R*.96,{type:"fruit",color:f.color,totem:f.totem});ctx.restore()}
+ G.particles=G.particles.filter(p=>p.life>0);for(const p of G.particles){
+  if(!G.paused){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt}
+  ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();ctx.globalAlpha=1}
+ G.floaters=G.floaters.filter(f=>f.life>0);for(const f of G.floaters){
+  if(!G.paused){f.y-=34*dt;f.life-=dt}
+  ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle=f.color;
+  ctx.font="bold 20px sans-serif";ctx.textAlign="center";
+  ctx.strokeStyle="#052e16";ctx.lineWidth=3;ctx.strokeText(f.text,f.x,f.y);ctx.fillText(f.text,f.x,f.y);
+  ctx.globalAlpha=1}
+ ctx.restore()}
+
+/* ===== Input ===== */
+function pointerPos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function aimAt(p){const a=Math.atan2(p.y-shooterY,p.x-W/2);
+ G.aim=Math.max(-Math.PI+.28,Math.min(-.28,a))}
+let aiming=false;
+cv.addEventListener("pointerdown",e=>{AU.init();if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();
+ if(G.mode!=="play"||G.paused||G.over)return;const p=pointerPos(e);
+ if(G.nextXY&&Math.hypot(p.x-G.nextXY.x,p.y-G.nextXY.y)<R*1.5){swap();return}
+ aiming=true;aimAt(p)});
+cv.addEventListener("pointermove",e=>{if(G.mode==="play")aimAt(pointerPos(e))});
+cv.addEventListener("pointerup",e=>{if(!aiming)return;aiming=false;aimAt(pointerPos(e));shoot()});
+cv.addEventListener("contextmenu",e=>{e.preventDefault();swap()});
+addEventListener("keydown",e=>{AU.init();
+ if(e.key==="s"||e.key==="S")swap();
+ if(e.key===" "){e.preventDefault();shoot()}
+ if(e.key==="ArrowLeft")G.aim=Math.max(-Math.PI+.28,G.aim-.04);
+ if(e.key==="ArrowRight")G.aim=Math.min(-.28,G.aim+.04);
+ if(e.key==="Escape")togglePause()});
+
+/* ===== UI wiring ===== */
+const $=id=>document.getElementById(id);
+function titleInfo(){$("titleInfo").textContent="Level "+save.level+" · 🪙 "+save.coins+
+ " · 🛕 Temple "+save.temple+"/"+TEMPLE.length+" · 🔥 Daily streak "+save.streak}
+function toMenu(){G.mode="title";CG.stop();show("ovTitle");titleInfo();updateHUD()}
+function togglePause(){if(G.mode!=="play"||G.over)return;G.paused=!G.paused;
+ show(G.paused?"ovPause":"");if(G.paused)CG.stop();else CG.start()}
+$("btnPlay").onclick=()=>{AU.init();startLevel(save.level,false)};
+$("btnDaily").onclick=()=>{AU.init();startLevel(Math.max(3,save.level),true)};
+$("btnMenu").onclick=toMenu;$("btnQuit").onclick=toMenu;$("btnFailMenu").onclick=toMenu;
+$("btnPause").onclick=togglePause;$("btnResume").onclick=togglePause;
+$("btnRestart").onclick=()=>startLevel(G.level,G.daily);
+$("btnRetry").onclick=()=>startLevel(G.level,G.daily);
+$("btnNext").onclick=()=>CG.midgame(()=>startLevel(G.daily?save.level:G.level+1,false));
+$("btnBonus").onclick=()=>CG.rewarded(ok=>{if(ok&&!G.bonusUsed){G.bonusUsed=true;
+ save.coins+=50;persist();updateHUD();$("btnBonus").style.display="none"}});
+$("btnExtra").onclick=()=>CG.rewarded(ok=>{if(ok){G.shots+=10;G.ceiling=Math.max(0,G.ceiling-1.5);
+ G.over=false;layout();show("");updateHUD();CG.start()}});
+$("btnHelp").onclick=()=>show("ovHelp");$("btnHelpClose").onclick=()=>show(G.mode==="play"?"":"ovTitle");
+$("btnMusic").onclick=()=>{save.music=!save.music;persist();syncToggles();AU.init()};
+$("btnSound").onclick=()=>{save.sound=!save.sound;persist();syncToggles();AU.init()};
+function syncToggles(){$("btnMusic").style.opacity=save.music?1:.4;$("btnSound").style.opacity=save.sound?1:.4}
+function renderTemple(){$("templeCoins").textContent="🪙 "+save.coins+" · Built "+save.temple+"/"+TEMPLE.length;
+ $("shop").innerHTML=TEMPLE.map((name,i)=>{
+  if(i<save.temple)return"<div>✅ "+name+"</div>";
+  if(i===save.temple)return"<div>🛕 "+name+"<br><button data-buy='"+i+"'>Build 🪙 "+templeCost(i)+"</button></div>";
+  return"<div>🔒 "+name+"</div>"}).join("");
+ document.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{const i=+b.dataset.buy;
+  if(save.coins>=templeCost(i)){save.coins-=templeCost(i);save.temple++;persist();updateHUD();renderTemple();AU.win()}})}
+$("btnTemple").onclick=()=>{renderTemple();show("ovTemple")};
+$("btnTempleClose").onclick=()=>{show("ovTitle");titleInfo()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&G.mode==="play"&&!G.over&&!G.paused)togglePause()});
+
+/* boot: show a decorative canopy behind title */
+(function(){const L=genLevel(3,4242);G.grid=L.grid;layout();syncToggles();titleInfo();updateHUD();
+ CG.init();const cloud=CG.load();if(cloud&&cloud.level>save.level){save=Object.assign(save,cloud);titleInfo();updateHUD()}
+ requestAnimationFrame(frame)})();
+
+/* test hooks */
+window.__test={genLevel,findCluster,hanging,neighbors,pickBubble,colorsOnBoard,G,startLevel,resolveLanding,snapCell,layout,cellXY,FRUITS,COLS,MAXROWS,stepProj,shoot,aimPoints,swap};
+</script></body></html>

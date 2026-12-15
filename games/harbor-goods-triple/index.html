@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Harbor Goods: Triple Match</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#9fe3f2;
+    font-family:"Trebuchet MS","Segoe UI Rounded","Comic Sans MS",system-ui,sans-serif;
+    user-select:none; -webkit-user-select:none; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
+  .hidden { display:none !important; }
+
+  /* ---------- HUD (one row, fits 360px) ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; height:60px; z-index:10;
+    display:flex; align-items:center; gap:8px; padding:6px 10px; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
+  .pill { background:rgba(255,251,240,.94); border:3px solid #14586b; border-radius:999px;
+    padding:5px 14px; font-weight:bold; color:#14586b; font-size:17px;
+    box-shadow:0 3px 0 rgba(20,88,107,.35); display:flex; align-items:center; gap:7px; white-space:nowrap; }
+  #goalPill { flex:1 1 auto; justify-content:center; min-width:0; overflow:hidden; }
+  #goalPill > * { flex:none; }
+  .coinPill { flex:none; }
+  .coinIco { color:#e8a812; font-size:19px; }
+  .iconBtn { width:46px; height:46px; border-radius:50%; border:3px solid #14586b;
+    background:rgba(255,251,240,.94); color:#14586b; font-size:20px; font-weight:bold;
+    cursor:pointer; box-shadow:0 3px 0 rgba(20,88,107,.35); flex:none;
+    display:flex; align-items:center; justify-content:center; }
+  .iconBtn.off { opacity:.45; }
+  .iconBtn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(20,88,107,.35); }
+
+  /* ---------- Toolbar ---------- */
+  #toolbar { position:fixed; bottom:0; left:0; right:0; height:76px; z-index:10;
+    display:flex; align-items:center; justify-content:center; gap:14px; padding:8px; pointer-events:none; }
+  .toolBtn { pointer-events:auto; min-width:104px; height:56px; border-radius:18px;
+    border:3px solid #14586b; background:rgba(255,251,240,.96); color:#14586b;
+    font-family:inherit; font-size:16px; font-weight:bold; cursor:pointer;
+    box-shadow:0 4px 0 rgba(20,88,107,.35); display:flex; align-items:center; justify-content:center; gap:7px; }
+  .toolBtn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(20,88,107,.35); }
+  .toolBtn:disabled { opacity:.45; cursor:default; }
+  .toolBtn.pulse { animation:btnpulse .7s ease-in-out infinite alternate; background:#ffd93d; }
+  @keyframes btnpulse { from { transform:scale(1); } to { transform:scale(1.07); } }
+
+  /* ---------- Overlays / panels ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,50,66,.38); padding:14px; }
+  .panel { background:linear-gradient(180deg,#fffdf4,#e2f6ef); border:4px solid #14586b; border-radius:28px;
+    box-shadow:0 10px 0 rgba(20,88,107,.35), 0 24px 50px rgba(0,0,0,.25);
+    padding:26px 30px; text-align:center; max-width:540px; width:100%; max-height:92vh; overflow-y:auto;
+    color:#14586b; animation:pop .28s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform:scale(.8); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .panel h1 { font-size:42px; line-height:1.05; letter-spacing:.5px; color:#14586b;
+    text-shadow:0 3px 0 #ffd93d; margin-bottom:4px; }
+  .panel h2 { font-size:32px; margin-bottom:8px; }
+  .panel .sub { font-size:17px; color:#2b7d94; font-weight:bold; margin-bottom:16px; }
+  .panel p { font-size:16px; line-height:1.45; margin-bottom:12px; }
+  .bigBtn { display:block; width:100%; margin:10px 0; padding:15px 18px; border-radius:20px;
+    border:3px solid #14586b; font-family:inherit; font-size:21px; font-weight:bold; cursor:pointer;
+    color:#fff; background:linear-gradient(180deg,#2ec4b6,#12a594); box-shadow:0 5px 0 #14586b; }
+  .bigBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #14586b; }
+  .bigBtn.coral { background:linear-gradient(180deg,#ff8a7a,#ff6b6b); }
+  .bigBtn.sunny { background:linear-gradient(180deg,#ffd93d,#ffb830); color:#7a4b00; }
+  .bigBtn.ghost { background:#fffdf4; color:#14586b; box-shadow:0 5px 0 rgba(20,88,107,.4); }
+  .bigBtn small { display:block; font-size:14px; font-weight:bold; opacity:.9; margin-top:2px; }
+  .stars { font-size:52px; letter-spacing:8px; color:#cfe3da; margin:6px 0 2px; }
+  .stars .on { color:#ffb830; text-shadow:0 3px 0 rgba(180,110,0,.4); display:inline-block; animation:starpop .45s cubic-bezier(.2,2,.4,1) both; }
+  .stars .on:nth-child(2) { animation-delay:.18s; } .stars .on:nth-child(3) { animation-delay:.36s; }
+  @keyframes starpop { from { transform:scale(0) rotate(-40deg); } to { transform:scale(1) rotate(0); } }
+  .rewardLine { font-size:20px; font-weight:bold; margin:8px 0 4px; }
+  .fairNote { font-size:14px; font-weight:bold; color:#12a594; margin-top:14px; }
+  .howSteps { text-align:left; margin:14px 0; }
+  .howStep { display:flex; gap:14px; align-items:center; margin:14px 0; }
+  .howStep .txt { font-size:16px; line-height:1.4; }
+  .howStep .txt b { color:#e05252; }
+  .howIco { flex:none; width:64px; height:56px; display:flex; align-items:center; justify-content:center;
+    font-size:38px; background:#e2f6ef; border:3px solid #14586b; border-radius:16px; }
+
+  /* ---------- Market stalls shop ---------- */
+  .shopGrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; text-align:left; }
+  .shopItem { background:#fff8e7; border:3px solid #a8cfd8; border-radius:16px; padding:10px 12px; }
+  .shopItem.owned { border-color:#12a594; background:#e6f7f3; }
+  .shopItem .nm { font-weight:bold; font-size:15px; }
+  .shopItem .ds { font-size:12.5px; color:#2b7d94; line-height:1.3; margin:2px 0 8px; }
+  .shopItem button { width:100%; border:2.5px solid #14586b; border-radius:12px; font-family:inherit;
+    font-weight:bold; font-size:14px; padding:7px 6px; cursor:pointer; color:#fff;
+    background:linear-gradient(180deg,#ffb830,#f59e0b); box-shadow:0 3px 0 #14586b; }
+  .shopItem button:disabled { opacity:.45; cursor:default; }
+  .shopItem.owned button { background:#12a594; }
+
+  #toast { position:fixed; left:50%; top:76px; transform:translateX(-50%) translateY(-16px); z-index:30;
+    background:#14586b; color:#fff; font-weight:bold; font-size:16px; padding:10px 20px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:all .25s; max-width:92vw; text-align:center; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (max-width:560px) {
+    .panel h1 { font-size:33px; } .panel { padding:20px 18px; }
+    .pill { font-size:14px; padding:4px 10px; }
+    .toolBtn { min-width:88px; font-size:14px; height:52px; }
+    #hud { height:54px; gap:6px; padding:6px 8px; } #toolbar { height:68px; }
+    .iconBtn { width:42px; height:42px; font-size:18px; }
+  }
+  @media (max-width:430px) {
+    #hud { gap:5px; padding:6px; }
+    .iconBtn { width:40px; height:40px; font-size:17px; border-width:2.5px; }
+    .pill { font-size:13px; padding:4px 8px; border-width:2.5px; gap:5px; }
+    .coinIco { font-size:15px; }
+    .toolBtn { min-width:0; flex:1; }
+    #toolbar { gap:8px; padding:8px 6px; }
+    .shopGrid { grid-template-columns:1fr 1fr; gap:8px; }
+  }
+  @media (max-width:380px) {
+    .pill { font-size:12.5px; padding:4px 7px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <button class="iconBtn" id="pauseBtn" title="Pause">❚❚</button>
+  <div class="pill" id="goalPill"><span id="goalText">Level 1</span></div>
+  <div class="pill coinPill"><span class="coinIco">●</span><span id="coinText">0</span></div>
+  <button class="iconBtn" id="musicBtn" title="Music on/off">♫</button>
+  <button class="iconBtn" id="soundBtn" title="Sound on/off">♪</button>
+</div>
+
+<div id="toolbar" class="hidden">
+  <button class="toolBtn" id="undoBtn">↩ Undo</button>
+  <button class="toolBtn" id="clearBtn">📺 Clear Tray</button>
+  <button class="toolBtn" id="restartBtn">⟳ Restart</button>
+</div>
+
+<div id="toast"></div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="panel">
+    <h1>⚓ Harbor Goods<br>Triple Match</h1>
+    <div class="sub">Sort the harbor shelves, three at a time!</div>
+    <button class="bigBtn" id="playBtn">▶ Play<small id="playSub">Level 1</small></button>
+    <button class="bigBtn sunny" id="dailyBtn">📅 Daily Harbor<small id="dailySub">A fresh puzzle every day</small></button>
+    <button class="bigBtn coral" id="shopBtn">🏪 Harbor Market<small id="shopSub">Spend coins on market stalls</small></button>
+    <button class="bigBtn ghost" id="howBtn">How to Play</button>
+    <div class="fairNote">No lives. No timers. No impossible levels. Free undo.</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="howOverlay">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <div class="howSteps">
+      <div class="howStep"><div class="howIco">👆</div><div class="txt"><b>Tap a good</b> on the shelves to send it to your tray. Goods behind others peek out — clear the front to reach them.</div></div>
+      <div class="howStep"><div class="howIco">🧺</div><div class="txt">Your tray holds <b>7 goods</b> and sorts matching ones together. Three of a kind clear for coins!</div></div>
+      <div class="howStep"><div class="howIco">🔥</div><div class="txt">Clear triples in quick succession to build a <b>streak</b> and earn bonus coins.</div></div>
+      <div class="howStep"><div class="howIco">🏪</div><div class="txt">Clear every shelf to win, then spend coins building your <b>harbor market</b>.</div></div>
+    </div>
+    <p>Every level is guaranteed solvable. Undo and restart are always free — a full tray is never game over.</p>
+    <button class="bigBtn" id="howCloseBtn">Got it!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button class="bigBtn" id="resumeBtn">▶ Resume</button>
+    <button class="bigBtn sunny" id="pauseRestartBtn">⟳ Restart Level</button>
+    <button class="bigBtn ghost" id="pauseHowBtn">How to Play</button>
+    <button class="bigBtn ghost" id="pauseMenuBtn">Main Menu</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="stuckOverlay">
+  <div class="panel">
+    <h2>🧺 Tray Full!</h2>
+    <p>No triple fits right now — but this is never game over. Undo for free, or send the tray goods back to the shelves.</p>
+    <button class="bigBtn" id="stuckUndoBtn">↩ Undo Last Move<small>Always free</small></button>
+    <button class="bigBtn sunny" id="stuckClearBtn">📺 Clear Tray<small>Rewarded ad · goods return to shelves</small></button>
+    <button class="bigBtn ghost" id="stuckRestartBtn">⟳ Restart Level<small>Always free</small></button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winOverlay">
+  <div class="panel">
+    <h2 id="winTitle">Shelves Cleared!</h2>
+    <div class="stars" id="winStars"><span>★</span><span>★</span><span>★</span></div>
+    <div class="rewardLine" id="winReward">+0 coins</div>
+    <p id="winNote"></p>
+    <button class="bigBtn sunny" id="winDoubleBtn">📺 Double Coins<small>Rewarded ad</small></button>
+    <button class="bigBtn" id="nextBtn">Next Level ▶</button>
+    <button class="bigBtn coral" id="winShopBtn">🏪 Harbor Market</button>
+    <button class="bigBtn ghost" id="winMenuBtn">Main Menu</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="shopOverlay">
+  <div class="panel">
+    <h2>🏪 Harbor Market</h2>
+    <div class="sub" id="shopCoins">● 0 coins</div>
+    <div class="shopGrid" id="shopGrid"></div>
+    <button class="bigBtn ghost" id="shopCloseBtn">Back</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   Harbor Goods: Triple Match — goods triple-match sorting puzzle.
+   Original harbor-market theme/art; core loop inspired by the
+   proven triple-match genre, differentiated by fairness:
+   no lives, no timers, free unlimited undo/restart, a full tray
+   is never a forced loss, and every level is constructively
+   generated + solver-verified solvable.
+   ================================================================ */
+
+/* ================= UTILITIES ================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function shuffled(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+/* ================= GOODS =================
+   14 harbor goods, each a distinct procedural shape + color so
+   they stay readable for color-blind players (shape carries the
+   identity, color is decoration). `draw` keys map to drawGood(). */
+const GOODS = [
+  { id: 'fish',      name: 'Fish',      main: '#4d96ff', dark: '#2b5ea8', light: '#dbeafe' },
+  { id: 'crab',      name: 'Crab',      main: '#ff6b6b', dark: '#b83a3a', light: '#ffe1e1' },
+  { id: 'shell',     name: 'Shell',     main: '#f78fc9', dark: '#c24d8f', light: '#ffe4f2' },
+  { id: 'anchor',    name: 'Anchor',    main: '#5b7a99', dark: '#33475e', light: '#dde7f0' },
+  { id: 'lantern',   name: 'Lantern',   main: '#ffb830', dark: '#b97a08', light: '#fff0cf' },
+  { id: 'bottle',    name: 'Bottle',    main: '#2fae72', dark: '#1c7049', light: '#d9f5e6' },
+  { id: 'crate',     name: 'Crate',     main: '#c98a4b', dark: '#8a5a28', light: '#f6e7d2' },
+  { id: 'pearl',     name: 'Pearl',     main: '#b8a6e0', dark: '#7a64b8', light: '#efeafd' },
+  { id: 'compass',   name: 'Compass',   main: '#e05252', dark: '#9c2b2b', light: '#ffe3e3' },
+  { id: 'lifebuoy',  name: 'Lifebuoy',  main: '#ff8a3d', dark: '#c25e14', light: '#ffe9d9' },
+  { id: 'starfish',  name: 'Starfish',  main: '#f4c542', dark: '#b8901a', light: '#fdf3d0' },
+  { id: 'telescope', name: 'Telescope', main: '#12b5a5', dark: '#0b7a6e', light: '#d7f5f1' },
+  { id: 'barrel',    name: 'Barrel',    main: '#9c6642', dark: '#66401f', light: '#f0e2d3' },
+  { id: 'key',       name: 'Key',       main: '#e8a812', dark: '#a87408', light: '#fdf0cf' },
+];
+
+/* ================= LEVEL GENERATION (pure logic) =================
+   Shelf slots each hold a stack of goods (front first). Only the
+   front good of a slot can be tapped; goods behind peek out
+   dimmed until the front is taken. The tray holds 7; three of a
+   kind in the tray clear.
+
+   Fairness by construction (reverse / constructive generation):
+   1. Build a valid pick SEQUENCE of types first. Triple tokens
+      (each = 3 goods of one type) are shuffled; only a small
+      "active window" of tokens emits at a time, and a type is
+      emitted only if the tray simulation stays safe (tray never
+      exceeds 6 after resolving a triple). A completing type
+      (2 already in tray) always exists when the tray is at 6,
+      because tray contents come from <=5 active types. So the
+      sequence is tray-solvable with peak fill <= 6 of 7.
+   2. Assign sequence items to shelf slots in order: each item
+      goes to a random slot that still has depth left, becoming
+      its next layer. Picking slots in the recorded solution
+      order therefore reproduces the valid sequence exactly —
+      a solution always exists, the level can never be impossible.
+   3. An independent DFS solver (solveLevel) re-proves levels in
+      tests without using the recorded solution. */
+const TRAY_CAP = 7;
+
+function levelParams(level) {
+  const lv = Math.max(1, level);
+  const types = clamp(4 + Math.floor((lv - 1) / 4), 4, 10);
+  const triples = clamp(6 + Math.floor((lv - 1) * 0.55), 6, 27);
+  return {
+    types,
+    triples: Math.max(triples, types),
+    maxDepth: lv < 8 ? 2 : (lv < 30 ? 3 : 4),
+    targetDepth: clamp(1.5 + lv * 0.028, 1.5, 2.6),
+    activeWindow: 3 + (lv >= 12 ? 1 : 0) + (lv >= 28 ? 1 : 0),
+  };
+}
+
+/* Simulate picking types into the tray. Returns peak fill, or -1
+   if the tray fills (7 with no triple completing). */
+function simulateTraySequence(seq) {
+  const counts = {};
+  let size = 0, peak = 0;
+  for (const t of seq) {
+    counts[t] = (counts[t] || 0) + 1;
+    size++;
+    if (counts[t] === 3) { counts[t] = 0; size -= 3; }
+    else if (size >= TRAY_CAP) return -1;
+    if (size > peak) peak = size;
+  }
+  return size === 0 ? peak : -1;
+}
+
+function generateLevel(level, seed) {
+  const p = levelParams(level);
+  const rng = mulberry32(seed);
+  // which goods appear this level
+  const typesUsed = shuffled(GOODS.map((_, i) => i), rng).slice(0, p.types);
+  // triples per type, as even as possible
+  const base = Math.floor(p.triples / p.types);
+  let rem = p.triples - base * p.types;
+  const perType = typesUsed.map(t => ({ type: t, triples: base + (rem-- > 0 ? 1 : 0) }));
+  // triple tokens, shuffled
+  let tokens = [];
+  for (const pt of perType) for (let i = 0; i < pt.triples; i++) tokens.push(pt.type);
+  tokens = shuffled(tokens, rng);
+
+  /* Step 1: valid pick sequence via active-window emission. */
+  const seq = [];
+  const trayCounts = {};
+  let traySize = 0;
+  let nextToken = 0;
+  const active = []; // {type, left}
+  const refill = () => {
+    while (active.length < p.activeWindow && nextToken < tokens.length) {
+      active.push({ type: tokens[nextToken++], left: 3 });
+    }
+  };
+  refill();
+  while (active.length) {
+    const safe = active.filter(a =>
+      (trayCounts[a.type] || 0) === 2 || traySize + 1 <= TRAY_CAP - 1);
+    // safe is never empty: at traySize 6 over <=5 active types some
+    // type has 2 in the tray and completes. Fallback is defensive.
+    const pool = safe.length ? safe : active;
+    // bias toward completing pairs and continuing started types
+    let pick = pool[0], bestScore = -1;
+    for (const a of pool) {
+      const c = trayCounts[a.type] || 0;
+      const score = rng() + (c === 2 ? 0.7 : c === 1 ? 0.2 : 0);
+      if (score > bestScore) { bestScore = score; pick = a; }
+    }
+    seq.push(pick.type);
+    trayCounts[pick.type] = (trayCounts[pick.type] || 0) + 1;
+    traySize++;
+    if (trayCounts[pick.type] === 3) { trayCounts[pick.type] = 0; traySize -= 3; }
+    pick.left--;
+    if (pick.left === 0) { active.splice(active.indexOf(pick), 1); refill(); }
+  }
+
+  /* Step 2: assign sequence to shelf slots (front layer first). */
+  const total = seq.length;
+  let slotCount = Math.max(4, Math.ceil(total / p.targetDepth));
+  while (slotCount * p.maxDepth < total) slotCount++;
+  const depths = new Array(slotCount).fill(1);
+  let extra = total - slotCount;
+  const order = shuffled(depths.map((_, i) => i), rng);
+  let oi = 0, guard = 0;
+  while (extra > 0 && guard++ < 10000) {
+    const i = order[oi++ % slotCount];
+    if (depths[i] < p.maxDepth) { depths[i]++; extra--; }
+  }
+  const slots = depths.map(() => ({ stack: [] }));
+  const remaining = depths.slice();
+  const solution = []; // slot indices in valid pick order
+  for (const type of seq) {
+    // random slot with depth left, weighted by remaining depth
+    let sum = 0;
+    for (let i = 0; i < slotCount; i++) sum += remaining[i];
+    let r = rng() * sum, chosen = -1;
+    for (let i = 0; i < slotCount; i++) {
+      r -= remaining[i];
+      if (r < 0 && remaining[i] > 0) { chosen = i; break; }
+    }
+    if (chosen < 0) chosen = remaining.findIndex(v => v > 0);
+    slots[chosen].stack.push(type);
+    remaining[chosen]--;
+    solution.push(chosen);
+  }
+  return { level, seed, params: p, typesUsed, slots, sequence: seq, solution, total };
+}
+
+/* Verify the constructive solution against the real rules:
+   front-of-stack picks, tray capacity, triples clear, all gone. */
+function simulateSequence(data) {
+  const ptr = data.slots.map(() => 0);
+  const seq = [];
+  for (const s of data.solution) {
+    const stack = data.slots[s].stack;
+    if (ptr[s] >= stack.length) return { ok: false, why: 'slot over-picked' };
+    seq.push(stack[ptr[s]++]);
+  }
+  if (seq.length !== data.total) return { ok: false, why: 'length' };
+  for (let i = 0; i < seq.length; i++) {
+    if (seq[i] !== data.sequence[i]) return { ok: false, why: 'sequence mismatch' };
+  }
+  const peak = simulateTraySequence(seq);
+  return peak >= 0 ? { ok: true, peak } : { ok: false, why: 'tray fills' };
+}
+
+/* Independent DFS solver: knows only the stacks + tray rules, not
+   the recorded solution. State = per-slot pointer + tray counts.
+   Heuristic order (complete > pair > new) + dead-state memo. */
+function solveLevel(data, nodeCap) {
+  const stacks = data.slots.map(s => s.stack);
+  const ptr = new Array(stacks.length).fill(0);
+  const tray = {}; // type -> 0..2
+  let traySize = 0, nodes = 0;
+  const dead = new Set();
+  const cap = nodeCap || 400000;
+  function dfs(left) {
+    if (left === 0) return traySize === 0;
+    if (++nodes > cap) return null; // unknown
+    const key = ptr.join(',') + '|' +
+      Object.keys(tray).filter(t => tray[t]).sort().map(t => t + ':' + tray[t]).join(',');
+    if (dead.has(key)) return false;
+    // candidate slots: dedupe identical (front type + remaining stack)
+    const seen = new Set(), cands = [];
+    for (let i = 0; i < stacks.length; i++) {
+      if (ptr[i] >= stacks[i].length) continue;
+      const sig = stacks[i].slice(ptr[i]).join('.');
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      cands.push(i);
+    }
+    cands.sort((a, b) => {
+      const ca = tray[stacks[a][ptr[a]]] || 0, cb = tray[stacks[b][ptr[b]]] || 0;
+      return cb - ca;
+    });
+    for (const i of cands) {
+      const t = stacks[i][ptr[i]];
+      const c = tray[t] || 0;
+      if (c < 2 && traySize + 1 >= TRAY_CAP) continue; // would fill tray
+      ptr[i]++;
+      if (c === 2) { tray[t] = 0; traySize -= 2; }
+      else { tray[t] = c + 1; traySize += 1; }
+      const r = dfs(left - 1);
+      if (r === true) return true;
+      if (c === 2) { tray[t] = 2; traySize += 2; }
+      else { tray[t] = c; traySize -= 1; }
+      ptr[i]--;
+      if (r === null) return null;
+    }
+    dead.add(key);
+    return false;
+  }
+  const ok = dfs(data.total);
+  return { ok, nodes };
+}
+
+/* ================= SAVE ================= */
+const SAVE_KEY = 'harborGoodsSaveV1';
+function defaultSave() {
+  return {
+    level: 1, coins: 0, stars: {}, stalls: 0,
+    dailyLast: '', dailyStreak: 0, music: true, muted: false,
+  };
+}
+let save = defaultSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+} catch (e) { /* storage unavailable: play session-only */ }
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  if (CG.ready && CG.sdk.data) {
+    try { CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+}
+
+/* ================= CRAZYGAMES SDK (safe fallback) =================
+   Swappable per portal: replace this block + the script tag in
+   <head> to ship on another portal; gameplay code only calls
+   CG.gameplayStart/Stop, CG.midgame, CG.rewarded. */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try {
+        if (s.data && save.level === 1 && save.coins === 0 && save.stalls === 0) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); refreshTitle(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled */ }
+  },
+  gameplayStart() {
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  /* Midgame ad at a natural break. No-op without SDK. SDK caps frequency. */
+  midgame() {
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: finish,
+          adError: finish,
+        });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000); // never trap the player
+    });
+  },
+  /* Rewarded ad. Resolves true if reward earned. Without SDK (local/dev
+     play) the reward is granted directly so buttons never feel dead. */
+  rewarded() {
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= SOUND (WebAudio synth, zero assets) ================= */
+const Sound = {
+  ctx: null, master: null, adMuted: false,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); Music.maybeStart(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  tone(freq, dur, type, vol, delay, slideTo) {
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.25, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  noise(dur, vol, delay, freq) {
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.value = freq || 2400; f.Q.value = 0.8;
+    const g = this.ctx.createGain(); g.gain.value = vol || 0.15;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  click() { this.tone(660, 0.08, 'triangle', 0.18); },
+  pop() { this.tone(520, 0.12, 'sine', 0.22, 0, 940); this.noise(0.04, 0.05, 0, 3000); },
+  place() { this.tone(392, 0.09, 'triangle', 0.16); this.noise(0.04, 0.06, 0, 1800); },
+  denied() { this.tone(170, 0.16, 'square', 0.09, 0, 130); },
+  /* Rising pitch with the clear streak. */
+  clear(streak) {
+    const base = 523 * Math.pow(1.122, Math.min(streak, 8));
+    [1, 1.25, 1.5, 2].forEach((m, i) => this.tone(base * m, 0.22, 'triangle', 0.2, i * 0.055));
+    this.noise(0.12, 0.05, 0, 4200);
+  },
+  coin() { this.tone(1320, 0.09, 'sine', 0.12); this.tone(1760, 0.14, 'sine', 0.12, 0.06); },
+  build() { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.2, i * 0.09)); },
+  win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.22, i * 0.13)); },
+};
+
+/* ================= MUSIC (procedural WebAudio, zero assets) =================
+   Coastal loop: Cmaj7–Am7–Fmaj7–G6 pad + sparse plucks + a soft
+   wave-noise swell each bar, 72 BPM, ~13.3s seamless loop. Starts
+   after first interaction (autoplay-safe), pauses when the tab is
+   hidden, ducks during ads, respects both toggles. */
+const Music = {
+  bus: null, timer: null, nextBar: 0, bar: 0, melody: null,
+  BAR: 4 * 60 / 72,
+  CHORDS: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 52]],
+  BASS: [36, 33, 29, 31],
+  SCALE: [72, 74, 76, 79, 81, 84], // C major pentatonic
+  freq(m) { return 440 * Math.pow(2, (m - 69) / 12); },
+  shouldPlay() {
+    return !!(Sound.ctx && save.music && !save.muted && !Sound.adMuted && !document.hidden);
+  },
+  ensureBus() {
+    if (this.bus || !Sound.ctx) return;
+    const ctx = Sound.ctx;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 1400; filter.Q.value = 0.4;
+    this.bus = ctx.createGain();
+    this.bus.gain.value = 0;
+    this.bus.connect(filter); filter.connect(Sound.master);
+    this.melody = [
+      [2, -1, 3, -1, 2, -1, -1, -1],
+      [1, -1, -1, 2, -1, 1, -1, -1],
+      [0, -1, 2, -1, 3, -1, 2, -1],
+      [4, -1, 3, -1, 2, -1, -1, -1],
+    ];
+  },
+  maybeStart() {
+    if (this.timer || !this.shouldPlay()) return;
+    this.ensureBus();
+    if (!this.bus) return;
+    const ctx = Sound.ctx;
+    if (ctx.state === 'suspended') ctx.resume();
+    this.bar = 0;
+    this.nextBar = ctx.currentTime + 0.15;
+    this.bus.gain.cancelScheduledValues(ctx.currentTime);
+    this.bus.gain.setTargetAtTime(0.3, ctx.currentTime, 0.8);
+    this.schedule();
+    this.timer = setInterval(() => this.schedule(), 250);
+  },
+  stop() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this.bus && Sound.ctx) {
+      this.bus.gain.cancelScheduledValues(Sound.ctx.currentTime);
+      this.bus.gain.setTargetAtTime(0, Sound.ctx.currentTime, 0.25);
+    }
+  },
+  refresh() { if (this.shouldPlay()) this.maybeStart(); else this.stop(); },
+  schedule() {
+    if (!Sound.ctx) return;
+    while (this.nextBar < Sound.ctx.currentTime + 0.7) {
+      this.scheduleBar(this.bar, this.nextBar);
+      this.nextBar += this.BAR;
+      this.bar++;
+    }
+  },
+  scheduleBar(bar, t0) {
+    const ctx = Sound.ctx;
+    const ci = bar % 4;
+    for (const m of this.CHORDS[ci]) {
+      for (const det of [-5, 5]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = this.freq(m); o.detune.value = det;
+        g.gain.setValueAtTime(0, t0);
+        g.gain.linearRampToValueAtTime(0.034, t0 + this.BAR * 0.35);
+        g.gain.setValueAtTime(0.034, t0 + this.BAR * 0.75);
+        g.gain.linearRampToValueAtTime(0, t0 + this.BAR + 0.7);
+        o.connect(g); g.connect(this.bus);
+        o.start(t0); o.stop(t0 + this.BAR + 0.8);
+      }
+    }
+    {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = this.freq(this.BASS[ci] + 12);
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.1, t0 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + this.BAR * 0.9);
+      o.connect(g); g.connect(this.bus);
+      o.start(t0); o.stop(t0 + this.BAR);
+    }
+    // soft wave swell: filtered noise rising and falling per bar
+    {
+      const len = Math.max(1, Math.floor(ctx.sampleRate * this.BAR));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 480;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.004, t0);
+      g.gain.linearRampToValueAtTime(0.02, t0 + this.BAR * 0.55);
+      g.gain.linearRampToValueAtTime(0.004, t0 + this.BAR);
+      src.connect(f); f.connect(g); g.connect(this.bus);
+      src.start(t0); src.stop(t0 + this.BAR);
+    }
+    const eighth = this.BAR / 8;
+    const row = this.melody[ci];
+    for (let s = 0; s < 8; s++) {
+      const idx = row[s];
+      if (idx < 0) continue;
+      this.pluck(this.SCALE[idx], t0 + s * eighth, 0.085);
+      if (Math.floor(bar / 4) % 2 === 1 && s % 4 === 0) {
+        this.pluck(this.SCALE[Math.min(idx + 2, this.SCALE.length - 1)], t0 + s * eighth + eighth / 2, 0.038);
+      }
+    }
+  },
+  pluck(midi, t0, vol) {
+    const ctx = Sound.ctx;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = this.freq(midi);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+    o.connect(g); g.connect(this.bus);
+    o.start(t0); o.stop(t0 + 1.2);
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = 'sine'; o2.frequency.value = this.freq(midi + 12);
+    g2.gain.setValueAtTime(0, t0);
+    g2.gain.linearRampToValueAtTime(vol * 0.25, t0 + 0.01);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+    o2.connect(g2); g2.connect(this.bus);
+    o2.start(t0); o2.stop(t0 + 0.7);
+  },
+};
+document.addEventListener('visibilitychange', () => Music.refresh());
+
+/* ================= MARKET STALLS META ================= */
+const STALLS = [
+  { name: 'Fish Stall',      cost: 60,   icon: '🐟', awning: '#4d96ff', desc: 'Fresh catch, every morning.' },
+  { name: 'Shell Stand',     cost: 120,  icon: '🐚', awning: '#f78fc9', desc: 'Seashells from the cove.' },
+  { name: 'Lantern Cart',    cost: 200,  icon: '🏮', awning: '#ffb830', desc: 'Lights for the evening dock.' },
+  { name: 'Pearl Counter',   cost: 320,  icon: '🦪', awning: '#b8a6e0', desc: 'Pearls polished to a shine.' },
+  { name: 'Crab Shack',      cost: 480,  icon: '🦀', awning: '#ff6b6b', desc: 'The harbor\'s favorite snack.' },
+  { name: 'Compass Corner',  cost: 680,  icon: '🧭', awning: '#e05252', desc: 'Never lose your way home.' },
+  { name: 'Bottle Shop',     cost: 920,  icon: '🍾', awning: '#2fae72', desc: 'Messages and more, bottled.' },
+  { name: 'Sailcloth Stall', cost: 1200, icon: '⛵', awning: '#12b5a5', desc: 'Canvas for every boat.' },
+  { name: 'Anchor Smithy',   cost: 1550, icon: '⚓', awning: '#5b7a99', desc: 'Anchors that hold fast.' },
+  { name: 'Telescope Tower', cost: 1950, icon: '🔭', awning: '#2b7d94', desc: 'Watch the horizon in style.' },
+  { name: 'Festival Row',    cost: 2450, icon: '🎏', awning: '#ff8a3d', desc: 'Bunting, music, and lights.' },
+  { name: 'Harbor Legend',   cost: 3200, icon: '👑', awning: '#e8a812', desc: 'The market famous coast to coast.' },
+];
+const stallsOwned = () => STALLS.filter((_, i) => save.stalls & (1 << i)).length;
+
+/* ================= GAME STATE ================= */
+const G = {
+  screen: 'title',        // title | playing | shop
+  paused: false,
+  busy: false,            // ad in progress, input locked
+  isDaily: false,
+  level: 1,
+  data: null,             // generated level
+  stacks: [],             // live stacks: arrays of item ids, front first
+  items: [],              // {id, type, slot, state: shelf|flying|tray|clearing|gone, pop}
+  tray: [],               // item ids in tray order (grouped by type)
+  coinsLevel: 0,
+  peakTray: 0,
+  undos: 0,
+  stucks: 0,
+  usedRewardClear: false,
+  streak: 0,
+  picksSinceClear: 99,
+  undoStack: [],
+  flying: [],             // {id, t, dur, x0,y0,x1,y1}
+  clearing: [],           // {ids, t}
+  particles: [],
+  floaters: [],
+  coinFlyers: [],
+  shake: {},              // slot -> shake start time
+  trayFlash: 0,           // time of last tray clear flash
+  time: 0,
+  won: false,
+  winCoins: 0,
+  doubled: false,
+};
+
+function todayStr(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function yesterdayStr() { const d = new Date(); d.setDate(d.getDate() - 1); return todayStr(d); }
+
+/* ================= CANVAS / LAYOUT ================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+let VIEW_OX = 0, VIEW_OY = 0; // effective viewport offset inside iframe
+const L = {}; // layout rects
+
+/* Some portals embed the game in a fixed 800x600 iframe that a phone
+   browser center-crops instead of scaling (seen in GameMonetize
+   Verify on mobile: remaining pieces sat in the cropped margins and
+   looked deleted). If the iframe is much wider than the device
+   screen on a touch device, lay out for the device width and center
+   that viewport inside the iframe, so the visible center crop shows
+   the whole game. Nothing essential sits at the edges: HUD, tray,
+   shelves and toolbar are all centered inside the effective
+   viewport. Normal embeds (iframe == visible size, desktop) are
+   unaffected. */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const rawW = window.innerWidth, rawH = window.innerHeight;
+  const screenW = (window.screen && window.screen.width) || rawW;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  W = (coarse && rawW > screenW * 1.15) ? Math.max(300, screenW) : rawW;
+  H = rawH;
+  VIEW_OX = Math.round((rawW - W) / 2);
+  VIEW_OY = 0;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.style.left = VIEW_OX + 'px';
+  canvas.style.top = VIEW_OY + 'px';
+  canvas.style.right = 'auto';
+  canvas.style.bottom = 'auto';
+  for (const id of ['hud', 'toolbar']) {
+    const el = document.getElementById(id);
+    if (el && el.style) {
+      el.style.left = VIEW_OX + 'px';
+      el.style.width = W + 'px';
+      el.style.right = 'auto';
+    }
+  }
+  const overlays = document.querySelectorAll ? document.querySelectorAll('.overlay') : [];
+  overlays.forEach(el => {
+    if (el && el.style) {
+      el.style.left = VIEW_OX + 'px';
+      el.style.width = W + 'px';
+      el.style.right = 'auto';
+    }
+  });
+  const toastEl = document.getElementById('toast');
+  if (toastEl && toastEl.style) toastEl.style.left = (VIEW_OX + W / 2) + 'px';
+  computeLayout();
+  relayoutFlying();
+}
+/* Flying goods store pixel endpoints; recompute them after resize so
+   a mid-flight resize/rotation can never strand or lose a good. */
+function relayoutFlying() {
+  if (!G.data || !G.flying.length) return;
+  for (const f of G.flying) {
+    const item = G.items[f.id];
+    const from = slotCenter(item.slot);
+    f.x0 = from.x; f.y0 = from.y;
+    const idx = G.tray.indexOf(f.id);
+    const pos = traySlotPos(idx >= 0 ? idx : G.tray.length - 1);
+    f.x1 = pos.x; f.y1 = pos.y;
+  }
+}
+function computeLayout() {
+  const hudH = W <= 560 ? 54 : 60;
+  const toolH = W <= 560 ? 68 : 76;
+  const landscape = W > H;
+  // tray: 7 slots centered, fits 360px with margin to spare
+  L.traySlot = clamp(Math.min((W - 36) / TRAY_CAP, landscape ? 64 : 72), 34, 72);
+  L.trayW = L.traySlot * TRAY_CAP + 16;
+  L.trayX = W / 2 - L.trayW / 2;
+  L.trayY = hudH + 8;
+  L.trayH = L.traySlot + 18;
+  // shelves grid below the tray, centered, clear of the toolbar
+  const top = L.trayY + L.trayH + 14;
+  const bottom = H - toolH - 8;
+  L.shelf = { x: 10, y: top, w: W - 20, h: Math.max(160, bottom - top) };
+  const slotCount = G.data ? G.data.slots.length : 12;
+  // choose columns so cells are near-square in the available area
+  let bestCols = 4, bestScore = 1e9;
+  for (let cols = 3; cols <= 10; cols++) {
+    const rows = Math.ceil(slotCount / cols);
+    const cell = Math.min(L.shelf.w / cols, L.shelf.h / rows);
+    const score = Math.abs(L.shelf.w / cols - L.shelf.h / rows) - cell * 0.5;
+    if (score < bestScore) { bestScore = score; bestCols = cols; }
+  }
+  L.cols = bestCols;
+  L.rows = Math.ceil(slotCount / L.cols);
+  L.cellW = L.shelf.w / L.cols;
+  L.cellH = L.shelf.h / L.rows;
+  L.tile = clamp(Math.min(L.cellW, L.cellH) * 0.86, 30, 96);
+}
+window.addEventListener('resize', resize);
+
+function slotCenter(slot) {
+  const col = slot % L.cols, row = Math.floor(slot / L.cols);
+  return {
+    x: L.shelf.x + (col + 0.5) * L.cellW,
+    y: L.shelf.y + (row + 0.5) * L.cellH,
+  };
+}
+function traySlotPos(i) {
+  return {
+    x: L.trayX + 8 + L.traySlot * (i + 0.5),
+    y: L.trayY + L.trayH / 2,
+    r: L.traySlot * 0.42,
+  };
+}
+
+/* ================= LEVEL FLOW ================= */
+function startLevel(level, isDaily) {
+  G.isDaily = !!isDaily;
+  let seed, genLevel;
+  if (isDaily) {
+    const today = todayStr();
+    seed = hashSeed('harbor-goods-daily-' + today);
+    genLevel = 12 + (seed % 13); // daily difficulty ~ level 12-24
+    G.level = genLevel;
+  } else {
+    G.level = level;
+    genLevel = level;
+    seed = hashSeed('harbor-goods-level-' + level);
+  }
+  G.data = generateLevel(genLevel, seed);
+  G.items = [];
+  G.stacks = G.data.slots.map((s, slot) => s.stack.map(type => {
+    const id = G.items.length;
+    G.items.push({ id, type, slot, state: 'shelf', pop: 0 });
+    return id;
+  }));
+  G.tray = [];
+  G.coinsLevel = 0;
+  G.peakTray = 0;
+  G.undos = 0;
+  G.stucks = 0;
+  G.usedRewardClear = false;
+  G.streak = 0;
+  G.picksSinceClear = 99;
+  G.undoStack = [];
+  G.flying = [];
+  G.clearing = [];
+  G.particles = [];
+  G.floaters = [];
+  G.coinFlyers = [];
+  G.shake = {};
+  G.won = false;
+  G.winCoins = 0;
+  G.doubled = false;
+  G.paused = false;
+  G.busy = false;
+  G.screen = 'playing';
+  computeLayout();
+  showScreen();
+  updateHUD();
+  CG.gameplayStart();
+}
+
+function snapshot() {
+  return JSON.stringify({
+    stacks: G.stacks, tray: G.tray,
+    states: G.items.map(it => it.state),
+    coinsLevel: G.coinsLevel, peakTray: G.peakTray,
+    streak: G.streak, picksSinceClear: G.picksSinceClear,
+  });
+}
+function restore(snap) {
+  const s = JSON.parse(snap);
+  G.stacks = s.stacks;
+  G.tray = s.tray;
+  // flying goods were already reserved in the tray list; clearing
+  // goods already paid out, so they stay gone (never orphaned)
+  s.states.forEach((st, i) => {
+    G.items[i].state = st === 'flying' ? 'tray' : (st === 'clearing' ? 'gone' : st);
+  });
+  // any item the snapshot had in the tray stays in the tray; shelf
+  // items are exactly the stack contents
+  for (const stack of G.stacks) for (const id of stack) G.items[id].state = 'shelf';
+  for (const id of G.tray) G.items[id].state = 'tray';
+  G.coinsLevel = s.coinsLevel;
+  G.peakTray = s.peakTray;
+  G.streak = s.streak;
+  G.picksSinceClear = s.picksSinceClear;
+  G.flying = [];
+  G.clearing = [];
+}
+
+function remainingCount() {
+  return G.items.filter(it => it.state !== 'gone').length;
+}
+
+/* Tap the front good of a shelf slot. */
+function tapSlot(slot) {
+  if (G.screen !== 'playing' || G.paused || G.busy || G.won) return false;
+  const stack = G.stacks[slot];
+  if (!stack || !stack.length) return false;
+  if (G.tray.length >= TRAY_CAP) {
+    G.shake[slot] = G.time;
+    Sound.denied();
+    toast('Tray is full — undo or clear it!');
+    return false;
+  }
+  G.undoStack.push(snapshot());
+  if (G.undoStack.length > 200) G.undoStack.shift();
+  const id = stack.shift();
+  const item = G.items[id];
+  item.state = 'flying';
+  item.pop = 1;
+  // insert into tray grouped with its type
+  let idx = G.tray.length;
+  for (let i = G.tray.length - 1; i >= 0; i--) {
+    if (G.items[G.tray[i]].type === item.type) { idx = i + 1; break; }
+  }
+  G.tray.splice(idx, 0, id);
+  G.peakTray = Math.max(G.peakTray, G.tray.length);
+  G.picksSinceClear++;
+  const from = slotCenter(slot);
+  const to = traySlotPos(idx);
+  G.flying.push({ id, t: 0, dur: 0.34, x0: from.x, y0: from.y, x1: to.x, y1: to.y });
+  Sound.pop();
+  updateHUD();
+  return true;
+}
+
+function landItem(id) {
+  const item = G.items[id];
+  item.state = 'tray';
+  item.pop = 1;
+  Sound.place();
+  checkClears();
+  checkStuckOrWin();
+  updateHUD();
+}
+
+/* Clear any landed triple in the tray (exactly 3, extras stay). */
+function checkClears() {
+  const landed = G.tray.filter(id => G.items[id].state === 'tray');
+  const byType = {};
+  for (const id of landed) {
+    const t = G.items[id].type;
+    (byType[t] = byType[t] || []).push(id);
+  }
+  for (const t in byType) {
+    if (byType[t].length >= 3) {
+      const ids = byType[t].slice(0, 3);
+      for (const id of ids) G.items[id].state = 'clearing';
+      G.tray = G.tray.filter(id => !ids.includes(id));
+      G.clearing.push({ ids, t: 0, type: +t });
+      // streak: clears within 3 picks of the previous clear chain
+      G.streak = G.picksSinceClear <= 3 ? Math.min(G.streak + 1, 8) : 0;
+      G.picksSinceClear = 0;
+      const coins = 15 + G.streak * 5;
+      G.coinsLevel += coins;
+      G.trayFlash = G.time;
+      Sound.clear(G.streak);
+      const mid = traySlotPos(Math.max(0, Math.min(TRAY_CAP - 1, G.tray.length)));
+      burst(mid.x, mid.y, GOODS[+t].main, 22);
+      G.floaters.push({ x: mid.x, y: mid.y - 30, text: '+' + coins + (G.streak ? '  🔥x' + (G.streak + 1) : ''), t: 0 });
+      for (let i = 0; i < 5; i++) {
+        G.coinFlyers.push({ x: mid.x + (Math.random() - 0.5) * 40, y: mid.y, t: -i * 0.07 });
+      }
+    }
+  }
+}
+
+function checkStuckOrWin() {
+  if (G.won) return;
+  if (remainingCount() === 0) { winLevel(); return; }
+  const settled = G.flying.length === 0 && G.clearing.length === 0;
+  if (settled && G.tray.length >= TRAY_CAP) {
+    // full tray, no triple: stuck prompt, never a forced loss
+    G.stucks++;
+    G.paused = true;
+    CG.gameplayStop();
+    show('stuckOverlay');
+    Sound.denied();
+  }
+}
+
+function undo() {
+  if (G.screen !== 'playing' || G.busy || G.won) return false;
+  const snap = G.undoStack.pop();
+  if (!snap) { toast('Nothing to undo'); return false; }
+  restore(snap);
+  G.undos++;
+  G.paused = false;
+  hide('stuckOverlay');
+  hide('pauseOverlay');
+  Sound.click();
+  updateHUD();
+  CG.gameplayStart();
+  return true;
+}
+
+function restart() {
+  if (G.screen !== 'playing') return;
+  hide('stuckOverlay');
+  hide('pauseOverlay');
+  Sound.click();
+  startLevel(G.isDaily ? G.level : G.level, G.isDaily);
+  toast('Level restarted — free, always');
+}
+
+/* Rewarded: return every tray good to the top of its home shelf
+   slot. Undoable (snapshot first). Locally granted without SDK. */
+async function clearTrayRewarded() {
+  if (G.screen !== 'playing' || G.busy || !G.tray.length) return false;
+  G.busy = true;
+  const ok = await CG.rewarded();
+  G.busy = false;
+  if (!ok) { toast('Ad not available — undo is still free!'); return false; }
+  G.undoStack.push(snapshot());
+  const returning = G.tray.slice();
+  G.tray = [];
+  G.flying = G.flying.filter(f => !returning.includes(f.id));
+  for (const id of returning) {
+    const item = G.items[id];
+    item.state = 'shelf';
+    item.pop = 1;
+    G.stacks[item.slot].unshift(id);
+  }
+  G.usedRewardClear = true;
+  G.paused = false;
+  hide('stuckOverlay');
+  Sound.build();
+  toast('Tray cleared — goods back on the shelves');
+  updateHUD();
+  CG.gameplayStart();
+  return true;
+}
+
+function starsForLevel() {
+  let stars = G.peakTray <= 4 ? 3 : (G.peakTray <= 6 ? 2 : 1);
+  if (G.usedRewardClear) stars = Math.min(stars, 2);
+  if (G.undos > 8) stars = Math.min(stars, 2);
+  return stars;
+}
+
+function winLevel() {
+  G.won = true;
+  const stars = starsForLevel();
+  let bonus = 40 + G.level * 3 + stars * 15;
+  let note = G.peakTray <= 4
+    ? 'Tidy tray work — peak fill only ' + G.peakTray + ' of 7!'
+    : 'Peak tray fill ' + G.peakTray + ' of 7. Fewer goods in the tray earns more stars.';
+  if (G.isDaily) {
+    bonus += 100;
+    const today = todayStr();
+    if (save.dailyLast !== today) {
+      save.dailyStreak = save.dailyLast === yesterdayStr() ? save.dailyStreak + 1 : 1;
+      save.dailyLast = today;
+    }
+    note = 'Daily Harbor complete! 🔥 ' + save.dailyStreak + '-day streak (+100 bonus).';
+  } else {
+    const key = String(G.level);
+    save.stars[key] = Math.max(save.stars[key] || 0, stars);
+    if (G.level >= save.level) save.level = G.level + 1;
+  }
+  G.winCoins = G.coinsLevel + bonus;
+  save.coins += G.winCoins;
+  persist();
+  CG.gameplayStop();
+  Sound.win();
+  burst(W / 2, H * 0.4, '#ffd93d', 60);
+  document.getElementById('winTitle').textContent =
+    G.isDaily ? 'Daily Harbor Cleared!' : 'Level ' + G.level + ' Cleared!';
+  const starEls = document.querySelectorAll('#winStars span');
+  starEls.forEach((el, i) => { el.className = i < stars ? 'on' : ''; });
+  document.getElementById('winReward').textContent = '+' + G.winCoins + ' coins';
+  document.getElementById('winNote').textContent = note;
+  document.getElementById('winDoubleBtn').classList.toggle('hidden', G.doubled);
+  document.getElementById('nextBtn').textContent = G.isDaily ? 'Play Levels ▶' : 'Next Level ▶';
+  setTimeout(() => { if (G.won) show('winOverlay'); }, 650);
+  updateHUD();
+}
+
+async function doubleCoinsRewarded() {
+  if (!G.won || G.doubled || G.busy) return false;
+  G.busy = true;
+  const ok = await CG.rewarded();
+  G.busy = false;
+  if (!ok) { toast('Ad not available right now'); return false; }
+  G.doubled = true;
+  save.coins += G.winCoins;
+  persist();
+  Sound.coin();
+  document.getElementById('winReward').textContent = '+' + (G.winCoins * 2) + ' coins (doubled!)';
+  document.getElementById('winDoubleBtn').classList.add('hidden');
+  updateHUD();
+  return true;
+}
+
+function buyStall(i) {
+  const stall = STALLS[i];
+  if (!stall || (save.stalls & (1 << i))) return false;
+  if (save.coins < stall.cost) { toast('Not enough coins yet'); Sound.denied(); return false; }
+  save.coins -= stall.cost;
+  save.stalls |= (1 << i);
+  persist();
+  Sound.build();
+  renderShop();
+  refreshTitle();
+  updateHUD();
+  toast(stall.icon + ' ' + stall.name + ' built!');
+  return true;
+}
+
+/* ================= DRAWING: procedural goods icons ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circ(x, y, r, fill) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+}
+function ell(x, y, rx, ry, fill, rot) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+}
+function seg(x1, y1, x2, y2, w, color) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.stroke();
+}
+function poly(pts, fill) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+}
+
+/* Draw one good centered at (x,y), half-size s. Shape-first design:
+   every good has a unique silhouette, so identity never depends
+   on color alone. */
+function drawGood(type, x, y, s) {
+  const g = GOODS[type];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  switch (g.id) {
+    case 'fish':
+      poly([[-0.25, 0], [-0.95, -0.55], [-0.8, 0], [-0.95, 0.55]], g.dark);
+      ell(0.1, 0, 0.78, 0.48, g.main);
+      ell(0.18, 0.14, 0.55, 0.28, g.light);
+      poly([[0.05, -0.42], [0.4, -0.78], [0.55, -0.35]], g.dark);
+      circ(0.52, -0.12, 0.1, '#fff'); circ(0.55, -0.12, 0.055, '#223');
+      ctx.beginPath(); ctx.arc(0.28, 0, 0.34, -1.1, 1.1);
+      ctx.lineWidth = 0.07; ctx.strokeStyle = g.dark; ctx.stroke();
+      break;
+    case 'crab':
+      for (const d of [-1, 1]) {
+        seg(d * 0.45, 0.25, d * 0.95, 0.55, 0.13, g.dark);
+        seg(d * 0.5, 0.05, d * 1.0, 0.15, 0.13, g.dark);
+        seg(d * 0.4, -0.25, d * 0.8, -0.55, 0.16, g.main);
+        circ(d * 0.82, -0.62, 0.3, g.main);
+        poly([[d * 0.82, -0.62], [d * 1.12, -0.95], [d * 0.6, -0.88]], '#fff8e7');
+        seg(d * 0.18, -0.35, d * 0.22, -0.62, 0.08, g.dark);
+        circ(d * 0.23, -0.68, 0.11, '#fff'); circ(d * 0.23, -0.68, 0.06, '#223');
+      }
+      ell(0, 0.05, 0.62, 0.45, g.main);
+      ell(0, 0.18, 0.42, 0.26, g.light);
+      break;
+    case 'shell':
+      ctx.beginPath(); ctx.arc(0, 0.35, 0.85, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = g.main; ctx.fill();
+      for (let i = -3; i <= 3; i++) {
+        const a = -Math.PI / 2 + i * 0.42;
+        seg(0, 0.35, Math.cos(a) * 0.85, 0.35 + Math.sin(a) * 0.85, 0.06, g.dark);
+      }
+      ctx.beginPath(); ctx.arc(0, 0.35, 0.55, Math.PI, 0);
+      ctx.lineWidth = 0.07; ctx.strokeStyle = g.light; ctx.stroke();
+      rr(-0.45, 0.3, 0.9, 0.28, 0.12); ctx.fillStyle = g.dark; ctx.fill();
+      break;
+    case 'anchor':
+      ctx.beginPath(); ctx.arc(0, -0.68, 0.24, 0, Math.PI * 2);
+      ctx.lineWidth = 0.16; ctx.strokeStyle = g.main; ctx.stroke();
+      seg(0, -0.45, 0, 0.72, 0.18, g.main);
+      seg(-0.5, -0.22, 0.5, -0.22, 0.16, g.dark);
+      ctx.beginPath(); ctx.arc(0, 0.05, 0.72, 0.25 * Math.PI, 0.75 * Math.PI);
+      ctx.lineWidth = 0.18; ctx.strokeStyle = g.main; ctx.stroke();
+      poly([[-0.72, 0.28], [-1.0, 0.05], [-0.42, -0.02]], g.dark);
+      poly([[0.72, 0.28], [1.0, 0.05], [0.42, -0.02]], g.dark);
+      break;
+    case 'lantern':
+      ctx.beginPath(); ctx.arc(0, -0.72, 0.22, Math.PI, 0);
+      ctx.lineWidth = 0.1; ctx.strokeStyle = g.dark; ctx.stroke();
+      poly([[-0.42, -0.45], [0.42, -0.45], [0.3, -0.68], [-0.3, -0.68]], g.dark);
+      rr(-0.45, -0.45, 0.9, 1.05, 0.18); ctx.fillStyle = '#fff3cf'; ctx.fill();
+      ctx.lineWidth = 0.09; ctx.strokeStyle = g.dark; ctx.stroke();
+      ell(0, 0.12, 0.2, 0.34, g.main);
+      ell(0, 0.2, 0.1, 0.2, '#fff');
+      seg(-0.45, -0.1, 0.45, -0.1, 0.06, g.dark);
+      seg(-0.45, 0.32, 0.45, 0.32, 0.06, g.dark);
+      rr(-0.5, 0.6, 1.0, 0.2, 0.08); ctx.fillStyle = g.dark; ctx.fill();
+      break;
+    case 'bottle':
+      rr(-0.16, -0.92, 0.32, 0.22, 0.06); ctx.fillStyle = '#c98a4b'; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-0.18, -0.72); ctx.lineTo(0.18, -0.72); ctx.lineTo(0.18, -0.3);
+      ctx.quadraticCurveTo(0.52, -0.05, 0.52, 0.3);
+      ctx.lineTo(0.52, 0.72); ctx.quadraticCurveTo(0.52, 0.88, 0.36, 0.88);
+      ctx.lineTo(-0.36, 0.88); ctx.quadraticCurveTo(-0.52, 0.88, -0.52, 0.72);
+      ctx.lineTo(-0.52, 0.3); ctx.quadraticCurveTo(-0.52, -0.05, -0.18, -0.3);
+      ctx.closePath(); ctx.fillStyle = g.main; ctx.fill();
+      rr(-0.38, 0.18, 0.76, 0.5, 0.08); ctx.fillStyle = '#fff8e7'; ctx.fill();
+      poly([[0, 0.28], [0.16, 0.55], [-0.16, 0.55]], g.dark);
+      seg(-0.3, -0.2, -0.3, 0.65, 0.09, 'rgba(255,255,255,.55)');
+      break;
+    case 'crate':
+      rr(-0.82, -0.78, 1.64, 1.56, 0.1); ctx.fillStyle = g.main; ctx.fill();
+      ctx.lineWidth = 0.12; ctx.strokeStyle = g.dark; ctx.stroke();
+      seg(-0.82, -0.26, 0.82, -0.26, 0.07, g.dark);
+      seg(-0.82, 0.26, 0.82, 0.26, 0.07, g.dark);
+      seg(-0.82, -0.78, 0.82, 0.78, 0.11, g.dark);
+      seg(0.82, -0.78, -0.82, 0.78, 0.11, g.dark);
+      circ(0, 0, 0.13, g.light);
+      break;
+    case 'pearl':
+      ctx.beginPath(); ctx.arc(0, 0.1, 0.88, 0.15 * Math.PI, 0.85 * Math.PI); ctx.closePath();
+      ctx.fillStyle = g.dark; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -0.05, 0.88, 1.15 * Math.PI, 1.85 * Math.PI); ctx.closePath();
+      ctx.fillStyle = g.main; ctx.fill();
+      for (let i = -2; i <= 2; i++) seg(i * 0.3, -0.1, i * 0.42, -0.78, 0.05, g.light);
+      circ(0, 0.05, 0.42, '#fff');
+      circ(-0.14, -0.1, 0.14, g.light);
+      circ(0.12, 0.16, 0.07, '#e8e2f5');
+      break;
+    case 'compass':
+      circ(0, 0, 0.88, g.dark);
+      circ(0, 0, 0.74, '#fff8e7');
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        seg(Math.cos(a) * 0.6, Math.sin(a) * 0.6, Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0.06, g.dark);
+      }
+      poly([[0, -0.62], [0.16, 0], [-0.16, 0]], g.main);
+      poly([[0, 0.62], [0.16, 0], [-0.16, 0]], '#5b7a99');
+      circ(0, 0, 0.13, g.dark); circ(0, 0, 0.06, '#ffd93d');
+      break;
+    case 'lifebuoy':
+      ctx.beginPath(); ctx.arc(0, 0, 0.68, 0, Math.PI * 2);
+      ctx.lineWidth = 0.52; ctx.strokeStyle = '#fff8e7'; ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4;
+        ctx.beginPath(); ctx.arc(0, 0, 0.68, a - 0.42, a + 0.42);
+        ctx.lineWidth = 0.54; ctx.strokeStyle = g.main; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 0.94, 0, Math.PI * 2);
+      ctx.lineWidth = 0.05; ctx.strokeStyle = g.dark; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, Math.PI * 2);
+      ctx.lineWidth = 0.05; ctx.strokeStyle = g.dark; ctx.stroke();
+      break;
+    case 'starfish': {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        const r = i % 2 === 0 ? 0.92 : 0.45;
+        pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      poly(pts, g.main);
+      ctx.lineWidth = 0.07; ctx.strokeStyle = g.dark; ctx.stroke();
+      circ(0, 0, 0.13, g.light);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + i * 2 * Math.PI / 5;
+        circ(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.08, g.dark);
+      }
+      break;
+    }
+    case 'telescope':
+      seg(-0.15, 0.25, -0.55, 0.9, 0.11, '#66401f');
+      seg(0.05, 0.25, 0.45, 0.9, 0.11, '#66401f');
+      seg(-0.05, 0.25, -0.05, 0.9, 0.11, '#8a5a28');
+      ctx.save(); ctx.rotate(-0.62);
+      rr(-0.95, -0.2, 1.15, 0.4, 0.12); ctx.fillStyle = g.main; ctx.fill();
+      rr(0.2, -0.15, 0.55, 0.3, 0.1); ctx.fillStyle = g.dark; ctx.fill();
+      ell(-0.95, 0, 0.12, 0.2, '#bfe9ff');
+      seg(-0.55, -0.2, -0.55, 0.2, 0.09, '#ffd93d');
+      seg(-0.05, -0.2, -0.05, 0.2, 0.09, '#ffd93d');
+      ctx.restore();
+      break;
+    case 'barrel':
+      ctx.beginPath();
+      ctx.moveTo(-0.55, -0.8);
+      ctx.quadraticCurveTo(-0.85, 0, -0.55, 0.8);
+      ctx.lineTo(0.55, 0.8);
+      ctx.quadraticCurveTo(0.85, 0, 0.55, -0.8);
+      ctx.closePath(); ctx.fillStyle = g.main; ctx.fill();
+      ell(0, -0.8, 0.55, 0.16, g.light);
+      for (const yy of [-0.45, 0.05, 0.55]) {
+        ctx.beginPath();
+        ctx.moveTo(-0.72, yy); ctx.quadraticCurveTo(0, yy + 0.14, 0.72, yy);
+        ctx.lineWidth = 0.13; ctx.strokeStyle = '#4a4a55'; ctx.stroke();
+      }
+      seg(-0.25, -0.72, -0.32, 0.72, 0.05, g.dark);
+      seg(0.25, -0.72, 0.32, 0.72, 0.05, g.dark);
+      break;
+    case 'key':
+      ctx.beginPath(); ctx.arc(-0.48, -0.35, 0.42, 0, Math.PI * 2);
+      ctx.lineWidth = 0.24; ctx.strokeStyle = g.main; ctx.stroke();
+      seg(-0.18, -0.05, 0.72, 0.72, 0.24, g.main);
+      seg(0.42, 0.42, 0.78, 0.18, 0.2, g.main);
+      seg(0.68, 0.68, 0.98, 0.42, 0.2, g.dark);
+      circ(-0.62, -0.52, 0.09, g.light);
+      break;
+    default:
+      circ(0, 0, 0.7, g.main);
+  }
+  ctx.restore();
+}
+
+function drawTile(type, x, y, size, dim, scale) {
+  const g = GOODS[type];
+  const s = size * (scale || 1);
+  ctx.save();
+  if (dim) ctx.globalAlpha = 0.55;
+  rr(x - s / 2, y - s / 2, s, s, s * 0.22);
+  ctx.fillStyle = g.light; ctx.fill();
+  ctx.lineWidth = Math.max(2, s * 0.055);
+  ctx.strokeStyle = g.main; ctx.stroke();
+  drawGood(type, x, y, s * 0.36);
+  if (dim) {
+    rr(x - s / 2, y - s / 2, s, s, s * 0.22);
+    ctx.fillStyle = 'rgba(20,60,80,.28)'; ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ================= DRAWING: coastal scene ================= */
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+  sky.addColorStop(0, '#7fd4f2');
+  sky.addColorStop(1, '#d8f6fb');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  // sun
+  circ(W * 0.86, H * 0.1, Math.min(W, H) * 0.055, '#ffd93d');
+  circ(W * 0.86, H * 0.1, Math.min(W, H) * 0.075, 'rgba(255,217,61,.3)');
+  // clouds drifting
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i * 0.29 + G.time * 0.004 * (1 + i * 0.3)) % 1.25 - 0.12) * W;
+    const cy = H * (0.06 + i * 0.045);
+    const r = Math.min(W, H) * (0.035 + i * 0.006);
+    ell(cx, cy, r * 1.7, r * 0.62, 'rgba(255,255,255,.9)');
+    ell(cx + r * 0.8, cy - r * 0.35, r, r * 0.55, 'rgba(255,255,255,.9)');
+  }
+  // sea
+  const seaY = H * 0.52;
+  const sea = ctx.createLinearGradient(0, seaY, 0, H * 0.86);
+  sea.addColorStop(0, '#2bb3c0');
+  sea.addColorStop(1, '#12809b');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, seaY, W, H * 0.34);
+  ctx.strokeStyle = 'rgba(255,255,255,.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const wy = seaY + 14 + i * (H * 0.34 - 24) / 5;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 16) {
+      const yy = wy + Math.sin(x * 0.03 + G.time * 1.6 + i * 1.7) * 3;
+      if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  // a little sailboat
+  const bx = W * 0.12 + Math.sin(G.time * 0.4) * 6, by = seaY + H * 0.05 + Math.sin(G.time * 1.3) * 3;
+  poly([[bx - 26, by], [bx + 26, by], [bx + 16, by + 13], [bx - 16, by + 13]], '#8a5a28');
+  seg(bx, by, bx, by - 42, 3, '#66401f');
+  poly([[bx + 3, by - 40], [bx + 3, by - 4], [bx + 26, by - 4]], '#fff8e7');
+  poly([[bx - 3, by - 34], [bx - 3, by - 4], [bx - 20, by - 4]], '#ff8a7a');
+  // sand
+  const sand = ctx.createLinearGradient(0, H * 0.86, 0, H);
+  sand.addColorStop(0, '#f7e3ae');
+  sand.addColorStop(1, '#eed094');
+  ctx.fillStyle = sand;
+  ctx.fillRect(0, H * 0.86, W, H * 0.14);
+  ctx.fillStyle = 'rgba(255,255,255,.65)';
+  ctx.fillRect(0, H * 0.86, W, 4);
+}
+
+/* Owned market stalls along the dock on the title screen. */
+function drawStallsRow() {
+  const n = STALLS.length;
+  const totalW = Math.min(W - 24, 720);
+  const w = totalW / n;
+  const x0 = W / 2 - totalW / 2;
+  const baseY = H - 8;
+  const h = clamp(w * 1.15, 34, 74);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * w + 2, sw = w - 4;
+    const owned = !!(save.stalls & (1 << i));
+    ctx.save();
+    if (!owned) ctx.globalAlpha = 0.35;
+    // counter
+    rr(x, baseY - h * 0.52, sw, h * 0.52, 4);
+    ctx.fillStyle = owned ? '#a06a35' : '#8a9aa5'; ctx.fill();
+    // posts
+    seg(x + 3, baseY - h * 0.5, x + 3, baseY - h * 0.82, 3, '#66401f');
+    seg(x + sw - 3, baseY - h * 0.5, x + sw - 3, baseY - h * 0.82, 3, '#66401f');
+    // striped awning
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+      ctx.fillStyle = sIdx % 2 ? '#fff8e7' : (owned ? STALLS[i].awning : '#8a9aa5');
+      const ax = x - 2 + (sw + 4) * sIdx / 4;
+      poly([[ax, baseY - h * 0.82], [ax + (sw + 4) / 4, baseY - h * 0.82],
+            [ax + (sw + 4) / 4 - 3, baseY - h], [ax + 3, baseY - h]], ctx.fillStyle);
+    }
+    if (owned && sw > 24) {
+      ctx.font = Math.floor(sw * 0.52) + 'px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(STALLS[i].icon, x + sw / 2, baseY - h * 0.26);
+    }
+    ctx.restore();
+  }
+}
+
+function drawShelves() {
+  const sh = L.shelf;
+  // wooden shelf frame
+  rr(sh.x - 4, sh.y - 6, sh.w + 8, sh.h + 12, 18);
+  ctx.fillStyle = 'rgba(122,78,38,.92)'; ctx.fill();
+  rr(sh.x + 2, sh.y, sh.w - 4, sh.h, 14);
+  ctx.fillStyle = 'rgba(255,244,214,.94)'; ctx.fill();
+  // plank lines under each row
+  for (let r = 0; r < L.rows; r++) {
+    const y = sh.y + (r + 1) * L.cellH - 3;
+    seg(sh.x + 8, y, sh.x + sh.w - 8, y, 5, 'rgba(160,106,53,.55)');
+  }
+  for (let slot = 0; slot < G.stacks.length; slot++) {
+    const c = slotCenter(slot);
+    const stack = G.stacks[slot];
+    if (!stack.length) {
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      rr(c.x - L.tile / 2, c.y - L.tile / 2, L.tile, L.tile, L.tile * 0.22);
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,88,107,.25)'; ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    let shakeX = 0;
+    if (G.shake[slot] != null) {
+      const dt = G.time - G.shake[slot];
+      if (dt < 0.4) shakeX = Math.sin(dt * 40) * 4 * (1 - dt / 0.4);
+    }
+    // back layers first: peek out up-right, dimmed
+    for (let k = stack.length - 1; k >= 1; k--) {
+      const item = G.items[stack[k]];
+      drawTile(item.type,
+        c.x + shakeX + k * L.tile * 0.13,
+        c.y - k * L.tile * 0.13,
+        L.tile, true, 1 - k * 0.07);
+    }
+    const front = G.items[stack[0]];
+    const hover = G.hoverSlot === slot && !G.paused ? 1.06 : 1;
+    drawTile(front.type, c.x + shakeX, c.y, L.tile, false, hover * (1 + 0.18 * front.pop));
+    // depth dots
+    if (stack.length > 1) {
+      for (let k = 0; k < stack.length; k++) {
+        circ(c.x + (k - (stack.length - 1) / 2) * 11, c.y + L.tile / 2 + 7, 3.4,
+          k === 0 ? '#14586b' : 'rgba(20,88,107,.4)');
+      }
+    }
+  }
+}
+
+function drawTray() {
+  // wooden tray
+  rr(L.trayX, L.trayY, L.trayW, L.trayH, 20);
+  ctx.fillStyle = 'rgba(122,78,38,.95)'; ctx.fill();
+  rr(L.trayX + 5, L.trayY + 5, L.trayW - 10, L.trayH - 10, 16);
+  ctx.fillStyle = '#fff4d6'; ctx.fill();
+  // clear flash
+  const flashAge = G.time - G.trayFlash;
+  if (flashAge >= 0 && flashAge < 0.45) {
+    rr(L.trayX, L.trayY, L.trayW, L.trayH, 20);
+    ctx.fillStyle = 'rgba(255,217,61,' + (0.55 * (1 - flashAge / 0.45)) + ')';
+    ctx.fill();
+  }
+  for (let i = 0; i < TRAY_CAP; i++) {
+    const p = traySlotPos(i);
+    rr(p.x - L.traySlot * 0.46, p.y - L.traySlot * 0.46, L.traySlot * 0.92, L.traySlot * 0.92, 12);
+    ctx.fillStyle = i >= TRAY_CAP - 1 && G.tray.length >= TRAY_CAP - 1
+      ? 'rgba(255,107,107,.3)' : 'rgba(20,88,107,.1)';
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,88,107,.3)'; ctx.stroke();
+  }
+  // landed tray goods (grouped order)
+  G.tray.forEach((id, i) => {
+    const item = G.items[id];
+    if (item.state !== 'tray') return;
+    const p = traySlotPos(i);
+    drawTile(item.type, p.x, p.y, L.traySlot * 0.92, false, 1 + 0.22 * item.pop);
+  });
+  // clearing triples: pop + fade where they sat
+  for (const c of G.clearing) {
+    const t = clamp(c.t / 0.28, 0, 1);
+    c.ids.forEach((id, j) => {
+      const p = traySlotPos(clamp(G.tray.length + j, 0, TRAY_CAP - 1));
+      ctx.save();
+      ctx.globalAlpha = 1 - t;
+      drawTile(G.items[id].type, p.x, p.y - t * 26, L.traySlot * 0.92, false, 1 + t * 0.45);
+      ctx.restore();
+    });
+  }
+  // tray label + streak
+  ctx.font = 'bold 13px "Trebuchet MS",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#14586b';
+  if (G.streak > 0) {
+    ctx.fillText('🔥 Streak x' + (G.streak + 1), W / 2, L.trayY - 2);
+  }
+}
+
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 60 + Math.random() * 220;
+    G.particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 90,
+      t: 0, life: 0.55 + Math.random() * 0.5,
+      color: [color, '#ffd93d', '#fff8e7'][i % 3],
+      r: 2.5 + Math.random() * 3.5,
+    });
+  }
+}
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackground();
+  if (G.screen === 'playing' && G.data) {
+    drawTray();
+    drawShelves();
+  } else {
+    drawStallsRow();
+  }
+  // flying goods arc to the tray
+  for (const f of G.flying) {
+    const t = clamp(f.t / f.dur, 0, 1);
+    const e = easeInOut(t);
+    const x = lerp(f.x0, f.x1, e);
+    const y = lerp(f.y0, f.y1, e) - Math.sin(t * Math.PI) * 56;
+    const size = lerp(L.tile, L.traySlot * 0.92, e);
+    drawTile(G.items[f.id].type, x, y, size, false, 1 + Math.sin(t * Math.PI) * 0.18);
+  }
+  // particles
+  for (const p of G.particles) {
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - p.t / p.life, 0, 1);
+    circ(p.x, p.y, p.r, p.color);
+    ctx.restore();
+  }
+  // coin flyers to the HUD
+  for (const c of G.coinFlyers) {
+    if (c.t < 0) continue;
+    const t = clamp(c.t / 0.65, 0, 1);
+    const e = easeInOut(t);
+    const x = lerp(c.x, W - 148, e);
+    const y = lerp(c.y, 30, e) - Math.sin(t * Math.PI) * 40;
+    circ(x, y, 9, '#ffd93d');
+    circ(x, y, 9, null);
+    ctx.lineWidth = 2; ctx.strokeStyle = '#e8a812';
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#a87408'; ctx.fillText('●', x, y + 0.5);
+  }
+  // floaters
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of G.floaters) {
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1);
+    ctx.font = 'bold 24px "Trebuchet MS",sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#14586b';
+    const y = f.y - f.t * 46;
+    ctx.strokeText(f.text, f.x, y);
+    ctx.fillStyle = '#ffd93d';
+    ctx.fillText(f.text, f.x, y);
+    ctx.restore();
+  }
+}
+
+/* ================= MAIN LOOP ================= */
+let lastTs = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = clamp((ts - lastTs) / 1000, 0, 0.05);
+  lastTs = ts;
+  if (!G.paused) {
+    G.time += dt;
+    for (const item of G.items) if (item.pop > 0) item.pop = Math.max(0, item.pop - dt * 4);
+    // flying -> land
+    for (let i = G.flying.length - 1; i >= 0; i--) {
+      const f = G.flying[i];
+      f.t += dt;
+      if (f.t >= f.dur) {
+        G.flying.splice(i, 1);
+        landItem(f.id);
+      }
+    }
+    // clearing -> gone
+    for (let i = G.clearing.length - 1; i >= 0; i--) {
+      const c = G.clearing[i];
+      c.t += dt;
+      if (c.t >= 0.28) {
+        for (const id of c.ids) G.items[id].state = 'gone';
+        G.clearing.splice(i, 1);
+        checkStuckOrWin();
+        updateHUD();
+      }
+    }
+    for (let i = G.particles.length - 1; i >= 0; i--) {
+      const p = G.particles[i];
+      p.t += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt;
+      if (p.t >= p.life) G.particles.splice(i, 1);
+    }
+    for (let i = G.floaters.length - 1; i >= 0; i--) {
+      G.floaters[i].t += dt;
+      if (G.floaters[i].t > 1.1) G.floaters.splice(i, 1);
+    }
+    for (let i = G.coinFlyers.length - 1; i >= 0; i--) {
+      G.coinFlyers[i].t += dt;
+      if (G.coinFlyers[i].t > 0.65) { G.coinFlyers.splice(i, 1); Sound.coin(); }
+    }
+  }
+  draw();
+}
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+function show(id) { $(id).classList.remove('hidden'); }
+function hide(id) { $(id).classList.add('hidden'); }
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function showScreen() {
+  const playing = G.screen === 'playing';
+  $('hud').classList.toggle('hidden', !playing);
+  $('toolbar').classList.toggle('hidden', !playing);
+  $('titleOverlay').classList.toggle('hidden', G.screen !== 'title');
+}
+function refreshTitle() {
+  const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  $('playSub').textContent = 'Level ' + save.level + (stars ? ' · ★ ' + stars : '');
+  const doneToday = save.dailyLast === todayStr();
+  $('dailySub').textContent = doneToday
+    ? 'Done today · 🔥 ' + save.dailyStreak + '-day streak'
+    : 'A fresh puzzle every day' + (save.dailyStreak ? ' · 🔥 ' + save.dailyStreak : '');
+  $('shopSub').textContent = stallsOwned() + ' / ' + STALLS.length + ' stalls built · ● ' + save.coins;
+  $('musicBtn').classList.toggle('off', !save.music);
+  $('soundBtn').classList.toggle('off', save.muted);
+}
+function updateHUD() {
+  if (!G.data) return;
+  const left = remainingCount();
+  $('goalText').textContent = (G.isDaily ? '📅 Daily' : 'Level ' + G.level) + ' · ' + left + ' left';
+  $('coinText').textContent = save.coins + G.coinsLevel;
+  $('undoBtn').disabled = G.undoStack.length === 0;
+  $('clearBtn').disabled = G.tray.length === 0;
+  $('clearBtn').classList.toggle('pulse', G.tray.length >= TRAY_CAP - 1);
+  refreshTitle();
+}
+function renderShop() {
+  $('shopCoins').textContent = '● ' + save.coins + ' coins · ' + stallsOwned() + ' / ' + STALLS.length + ' stalls';
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  STALLS.forEach((stall, i) => {
+    const owned = !!(save.stalls & (1 << i));
+    const div = document.createElement('div');
+    div.className = 'shopItem' + (owned ? ' owned' : '');
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = stall.icon + ' ' + stall.name;
+    const ds = document.createElement('div');
+    ds.className = 'ds';
+    ds.textContent = stall.desc;
+    const btn = document.createElement('button');
+    btn.textContent = owned ? '✓ Built' : '● ' + stall.cost;
+    btn.disabled = owned || save.coins < stall.cost;
+    btn.onclick = () => buyStall(i);
+    div.appendChild(nm); div.appendChild(ds); div.appendChild(btn);
+    grid.appendChild(div);
+  });
+}
+function openShop(from) {
+  G.shopReturn = from;
+  renderShop();
+  hide('titleOverlay'); hide('winOverlay');
+  show('shopOverlay');
+}
+function closeShop() {
+  hide('shopOverlay');
+  if (G.shopReturn === 'win' && G.won) show('winOverlay');
+  else { G.screen = 'title'; showScreen(); refreshTitle(); }
+}
+function toMenu() {
+  G.screen = 'title';
+  G.paused = false;
+  CG.gameplayStop();
+  for (const id of ['pauseOverlay', 'winOverlay', 'stuckOverlay', 'shopOverlay', 'howOverlay']) hide(id);
+  showScreen();
+  refreshTitle();
+}
+function pauseGame() {
+  if (G.screen !== 'playing' || G.won || G.paused) return;
+  G.paused = true;
+  CG.gameplayStop();
+  show('pauseOverlay');
+}
+function resumeGame() {
+  hide('pauseOverlay');
+  G.paused = false;
+  CG.gameplayStart();
+}
+
+function wireUI() {
+  $('playBtn').onclick = () => { Sound.ensure(); Sound.click(); startLevel(save.level, false); };
+  $('dailyBtn').onclick = () => { Sound.ensure(); Sound.click(); startLevel(0, true); };
+  $('shopBtn').onclick = () => { Sound.ensure(); Sound.click(); openShop('title'); };
+  $('howBtn').onclick = () => { Sound.ensure(); Sound.click(); show('howOverlay'); };
+  $('howCloseBtn').onclick = () => { Sound.click(); hide('howOverlay'); };
+  $('pauseBtn').onclick = () => { Sound.click(); pauseGame(); };
+  $('resumeBtn').onclick = () => { Sound.click(); resumeGame(); };
+  $('pauseRestartBtn').onclick = () => restart();
+  $('pauseHowBtn').onclick = () => show('howOverlay');
+  $('pauseMenuBtn').onclick = () => { Sound.click(); toMenu(); };
+  $('undoBtn').onclick = () => undo();
+  $('clearBtn').onclick = () => clearTrayRewarded();
+  $('restartBtn').onclick = () => restart();
+  $('stuckUndoBtn').onclick = () => undo();
+  $('stuckClearBtn').onclick = () => clearTrayRewarded();
+  $('stuckRestartBtn').onclick = () => restart();
+  $('winDoubleBtn').onclick = () => doubleCoinsRewarded();
+  $('winShopBtn').onclick = () => { Sound.click(); openShop('win'); };
+  $('winMenuBtn').onclick = () => { Sound.click(); toMenu(); };
+  $('shopCloseBtn').onclick = () => { Sound.click(); closeShop(); };
+  $('nextBtn').onclick = async () => {
+    Sound.click();
+    hide('winOverlay');
+    await CG.midgame(); // natural break; SDK caps frequency
+    if (G.isDaily) startLevel(save.level, false);
+    else startLevel(G.level + 1, false);
+  };
+  $('musicBtn').onclick = () => {
+    Sound.ensure();
+    save.music = !save.music;
+    persist(); refreshTitle(); Music.refresh();
+  };
+  $('soundBtn').onclick = () => {
+    Sound.ensure();
+    save.muted = !save.muted;
+    persist(); refreshTitle(); Music.refresh();
+    if (!save.muted) Sound.click();
+  };
+}
+
+/* ================= INPUT ================= */
+function slotAt(x, y) {
+  const sh = L.shelf;
+  if (x < sh.x || x > sh.x + sh.w || y < sh.y || y > sh.y + sh.h) return -1;
+  const col = Math.floor((x - sh.x) / L.cellW);
+  const row = Math.floor((y - sh.y) / L.cellH);
+  const slot = row * L.cols + col;
+  return slot < G.stacks.length ? slot : -1;
+}
+canvas.addEventListener('pointerdown', e => {
+  Sound.ensure();
+  if (G.screen !== 'playing' || G.paused) return;
+  const slot = slotAt(e.clientX - VIEW_OX, e.clientY - VIEW_OY);
+  if (slot >= 0) tapSlot(slot);
+});
+canvas.addEventListener('pointermove', e => {
+  if (G.screen !== 'playing') { G.hoverSlot = -1; return; }
+  G.hoverSlot = slotAt(e.clientX - VIEW_OX, e.clientY - VIEW_OY);
+});
+document.addEventListener('pointerdown', () => Sound.ensure());
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault();
+    undo();
+  } else if (e.key === 'Escape') {
+    if (G.paused && G.screen === 'playing' && !G.won) resumeGame();
+    else pauseGame();
+  }
+});
+
+/* ================= INIT ================= */
+G.hoverSlot = -1;
+resize();
+wireUI();
+refreshTitle();
+showScreen();
+requestAnimationFrame(frame);
+CG.init();
+
+/* Test hooks (harmless in production). */
+window.__HG = {
+  generateLevel, solveLevel, simulateSequence, simulateTraySequence,
+  levelParams, GOODS, STALLS, TRAY_CAP,
+  G, startLevel, tapSlot, undo, restart, clearTrayRewarded,
+  doubleCoinsRewarded, buyStall, resize, traySlotPos, slotCenter,
+  layout: () => ({ W, H, ox: VIEW_OX, oy: VIEW_OY, L }),
+  save: () => save,
+};
+</script>
+</body>
+</html>

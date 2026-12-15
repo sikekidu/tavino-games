@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Zen Sudoku</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#f3ead8;font-family:Georgia,'Times New Roman',serif;color:#2b2620}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+#app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;padding:8px}
+#hud{width:min(980px,100%);display:flex;gap:6px;align-items:center}
+.pill{background:rgba(255,252,244,.9);border:2px solid #8a7a5c;border-radius:999px;padding:6px 11px;font-weight:bold;font-size:13px;white-space:nowrap;box-shadow:0 2px 6px rgba(80,60,30,.18)}
+#goal{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;min-width:0}
+button{font-family:inherit;cursor:pointer;font-weight:bold}
+.icon{width:40px;height:40px;flex:none;border-radius:50%;background:rgba(255,252,244,.92);border:2px solid #8a7a5c;color:#3d5a3a;font-size:16px}
+.icon.off{opacity:.45}
+#main{flex:1;width:min(980px,100%);display:flex;align-items:center;justify-content:center;gap:14px;min-height:0;padding:8px 0}
+#boardWrap{display:flex;align-items:center;justify-content:center}
+#board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);background:#fffdf6;border:3px solid #2b2620;border-radius:6px;box-shadow:0 10px 28px rgba(80,60,30,.28),inset 0 0 0 1px #d8c9a8;overflow:hidden}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;border-right:1px solid #d8c9a8;border-bottom:1px solid #d8c9a8;cursor:pointer;user-select:none;background:#fffdf6}
+.cell.br{border-right:3px solid #2b2620}.cell.bb{border-bottom:3px solid #2b2620}
+.cell .num{font-size:calc(var(--bs,360px)/13);line-height:1}
+.cell.given .num{color:#2b2620;font-weight:bold}
+.cell.user .num{color:#2e6b4f}
+.cell.wrong .num{color:#c0392b}
+.cell.hl{background:#f1e7cd}
+.cell.same{background:#dcebd2}
+.cell.sel{background:#f6d98b;box-shadow:inset 0 0 0 3px #b8860b}
+.cell .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.cell .notes span{display:flex;align-items:center;justify-content:center;font-size:calc(var(--bs,360px)/30);color:#7a6a4d;line-height:1}
+#side{display:flex;flex-direction:column;gap:8px;width:230px;flex:none}
+#status{text-align:center;font-size:14px;background:rgba(255,252,244,.85);border:2px solid #8a7a5c;border-radius:12px;padding:7px 6px;min-height:36px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.padBtn{position:relative;padding:12px 0 8px;font-size:24px;border-radius:14px;background:linear-gradient(#fffdf6,#efe3c8);border:2px solid #8a7a5c;color:#2b2620;box-shadow:0 3px 0 #8a7a5c}
+.padBtn:active{transform:translateY(2px);box-shadow:none}
+.padBtn small{display:block;font-size:10px;color:#7a6a4d;font-weight:normal}
+.padBtn.done{opacity:.35}
+#tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tool{padding:9px 2px;font-size:12px;border-radius:12px;background:linear-gradient(#7fae7a,#4e7d4a);border:2px solid #33512f;color:#fff;box-shadow:0 3px 0 #33512f}
+.tool:active{transform:translateY(2px);box-shadow:none}
+.tool.on{background:linear-gradient(#e0a83c,#b87a14);border-color:#7a5208;box-shadow:0 3px 0 #7a5208}
+@media (orientation:portrait){
+ #main{flex-direction:column;gap:8px}
+ #side{width:min(94vw,430px)}
+ #pad{grid-template-columns:repeat(9,1fr);gap:5px}
+ .padBtn{padding:9px 0 6px;font-size:19px;border-radius:11px}
+}
+.overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(43,38,32,.45);padding:14px}
+.panel{background:linear-gradient(170deg,#fffdf6,#f3ead8);border:3px solid #2b2620;border-radius:20px;padding:20px;width:min(520px,94vw);max-height:92vh;overflow:auto;text-align:center;box-shadow:0 16px 44px rgba(43,38,32,.4)}
+.panel h1{margin:2px 0 4px;font-size:40px;letter-spacing:2px}
+.panel h2{margin:2px 0 8px;font-size:28px}
+.sub{color:#7a6a4d;font-style:italic;margin:0 0 12px}
+.stamp{display:inline-block;background:#c0392b;color:#fff;border-radius:6px;padding:2px 8px;font-size:14px;vertical-align:middle;margin-left:8px;letter-spacing:2px}
+.big{display:block;width:100%;padding:14px 8px;margin:8px 0;font-size:17px;border-radius:14px;background:linear-gradient(#7fae7a,#4e7d4a);border:2px solid #33512f;color:#fff;box-shadow:0 4px 0 #33512f}
+.big.alt{background:linear-gradient(#fffdf6,#efe3c8);color:#2b2620;border-color:#8a7a5c;box-shadow:0 4px 0 #8a7a5c}
+.big:active{transform:translateY(2px);box-shadow:none}
+.diffRow{display:flex;gap:6px;margin:10px 0}
+.diff{flex:1;padding:10px 2px;font-size:13px;border-radius:12px;background:#fffdf6;border:2px solid #8a7a5c;color:#2b2620}
+.diff.on{background:#dcebd2;border-color:#4e7d4a;box-shadow:inset 0 0 0 2px #4e7d4a}
+.diff small{display:block;font-weight:normal;color:#7a6a4d;font-size:11px}
+.gItem{display:flex;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.6);border:2px solid #d8c9a8;border-radius:12px;padding:8px 10px;margin:6px 0}
+.gItem .gName{flex:1}.gItem .gName small{display:block;color:#7a6a4d}
+.gBuy{padding:8px 12px;border-radius:10px;background:linear-gradient(#e0a83c,#b87a14);border:2px solid #7a5208;color:#fff}
+.gBuy:disabled{opacity:.45}
+#gardenCanvas{width:100%;border:2px solid #8a7a5c;border-radius:14px;background:#efe6cf}
+.stars{font-size:38px;color:#e0a83c;letter-spacing:6px;margin:6px 0}
+.hidden{display:none!important}
+.how{text-align:left;line-height:1.55;font-size:15px}
+</style></head><body>
+<canvas id="bg"></canvas>
+<div id="app">
+ <div id="hud">
+  <div class="pill" id="petals">🌸 0</div>
+  <div class="pill" id="goal">Zen Sudoku</div>
+  <div class="pill" id="timer">0:00</div>
+  <button class="icon" id="musicBtn" title="Music">♫</button>
+  <button class="icon" id="sfxBtn" title="Sound">♪</button>
+  <button class="icon" id="menuBtn" title="Menu">☰</button>
+ </div>
+ <div id="main">
+  <div id="boardWrap"><div id="board"></div></div>
+  <div id="side">
+   <div id="status">Breathe in… choose a cell.</div>
+   <div id="pad"></div>
+   <div id="tools">
+    <button class="tool" id="notesBtn">✎ Notes</button>
+    <button class="tool" id="undoBtn">↩ Undo</button>
+    <button class="tool" id="eraseBtn">⌫ Erase</button>
+    <button class="tool" id="hintBtn">💡 Hint</button>
+    <button class="tool" id="pauseBtn">⏸ Pause</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<div class="overlay" id="menuOv"><div class="panel">
+ <h1>Zen Sudoku<span class="stamp">禅</span></h1>
+ <p class="sub">One number at a time. No rush, no failing —<br>just a quiet garden of logic.</p>
+ <div class="pill" id="menuStats">🌸 0 petals</div>
+ <div class="diffRow" id="diffRow"></div>
+ <button class="big" id="continueBtn">▶ Continue Puzzle</button>
+ <button class="big" id="newBtn">🍃 New Puzzle</button>
+ <button class="big alt" id="dailyBtn">📅 Daily Garden</button>
+ <button class="big alt" id="gardenBtn">🎋 My Zen Garden</button>
+ <button class="big alt" id="howBtn">❓ How to Play</button>
+</div></div>
+
+<div class="overlay hidden" id="winOv"><div class="panel">
+ <h2 id="winTitle">Puzzle Complete 🌸</h2>
+ <div class="stars" id="winStars">★★★</div>
+ <p class="sub" id="winText"></p>
+ <button class="big" id="doubleBtn">🎬 Double Petals (ad)</button>
+ <button class="big" id="nextBtn">🍃 Next Puzzle</button>
+ <button class="big alt" id="winMenuBtn">☰ Menu</button>
+</div></div>
+
+<div class="overlay hidden" id="gardenOv"><div class="panel">
+ <h2>🎋 Zen Garden</h2>
+ <p class="sub" id="gardenText">Spend petals to grow your garden.</p>
+ <canvas id="gardenCanvas" width="460" height="240"></canvas>
+ <div id="gardenList"></div>
+ <button class="big alt" id="gardenClose">Close</button>
+</div></div>
+
+<div class="overlay hidden" id="howOv"><div class="panel">
+ <h2>How to Play</h2>
+ <div class="how">
+ <p>Fill every row, column and 3×3 box with the numbers <b>1–9</b>, each exactly once. Every puzzle has <b>one unique solution</b>.</p>
+ <p>👆 Tap a cell, then tap a number (or use keys 1–9 and arrow keys).</p>
+ <p>✎ <b>Notes</b> mode pencils in small candidates. <b>Undo</b> and <b>Erase</b> are always free.</p>
+ <p>💡 You get <b>3 free hints</b> per puzzle; watch an ad for 3 more.</p>
+ <p>🌸 Mistakes are gentle — a wrong number simply turns soft red. There is no way to lose.</p>
+ <p>🎋 Earn petals to grow your zen garden, and return daily to keep your streak.</p>
+ </div>
+ <button class="big" id="howClose">Begin</button>
+</div></div>
+
+<div class="overlay hidden" id="pauseOv"><div class="panel">
+ <h2>⏸ Paused</h2><p class="sub">The garden waits for you.</p>
+ <button class="big" id="resumeBtn">▶ Resume</button>
+ <button class="big alt" id="pauseMenuBtn">☰ Menu</button>
+</div></div>
+
+<script>
+"use strict";
+/* ===== Pure logic (also exercised by tests) ===== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function shuffle(arr,rng){for(var i=arr.length-1;i>0;i--){var j=Math.floor(rng()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t}return arr}
+var DIFFS=[
+ {id:"calm",name:"Calm",clues:40,petals:10},
+ {id:"flow",name:"Flow",clues:34,petals:15},
+ {id:"deep",name:"Deep",clues:29,petals:22},
+ {id:"master",name:"Master",clues:25,petals:32}
+];
+function boxOf(i){return Math.floor(i/27)*3+Math.floor((i%9)/3)}
+/* Count solutions (cap at limit) with bitmask MRV search. grid: Array(81) 0=empty */
+function countSolutions(grid,limit){
+ var g=grid.slice(),rows=new Array(9).fill(0),cols=new Array(9).fill(0),boxes=new Array(9).fill(0);
+ for(var i=0;i<81;i++){var v=g[i];if(v){var b=1<<v,r=Math.floor(i/9),c=i%9,bx=boxOf(i);
+  if((rows[r]&b)||(cols[c]&b)||(boxes[bx]&b))return 0;rows[r]|=b;cols[c]|=b;boxes[bx]|=b}}
+ var count=0;
+ (function search(){
+  if(count>=limit)return;
+  var best=-1,bestMask=0,bestN=10;
+  for(var i=0;i<81;i++){if(g[i])continue;var r=Math.floor(i/9),c=i%9;
+   var mask=~(rows[r]|cols[c]|boxes[boxOf(i)])&0x3FE;
+   var n=0,m=mask;while(m){m&=m-1;n++}
+   if(n===0)return;
+   if(n<bestN){bestN=n;best=i;bestMask=mask;if(n===1)break}}
+  if(best<0){count++;return}
+  var r2=Math.floor(best/9),c2=best%9,bx2=boxOf(best);
+  for(var d=1;d<=9;d++){var bit=1<<d;if(!(bestMask&bit))continue;
+   g[best]=d;rows[r2]|=bit;cols[c2]|=bit;boxes[bx2]|=bit;
+   search();
+   g[best]=0;rows[r2]&=~bit;cols[c2]&=~bit;boxes[bx2]&=~bit;
+   if(count>=limit)return}
+ })();
+ return count;
+}
+function solveOne(grid){ /* returns a completed grid or null */
+ var g=grid.slice(),rows=new Array(9).fill(0),cols=new Array(9).fill(0),boxes=new Array(9).fill(0);
+ for(var i=0;i<81;i++){var v=g[i];if(v){var b=1<<v;rows[Math.floor(i/9)]|=b;cols[i%9]|=b;boxes[boxOf(i)]|=b}}
+ var done=false;
+ (function search(){
+  if(done)return;
+  var best=-1,bestMask=0,bestN=10;
+  for(var i=0;i<81;i++){if(g[i])continue;var r=Math.floor(i/9),c=i%9;
+   var mask=~(rows[r]|cols[c]|boxes[boxOf(i)])&0x3FE;var n=0,m=mask;while(m){m&=m-1;n++}
+   if(n===0)return;if(n<bestN){bestN=n;best=i;bestMask=mask;if(n===1)break}}
+  if(best<0){done=true;return}
+  var r2=Math.floor(best/9),c2=best%9,bx2=boxOf(best);
+  for(var d=1;d<=9;d++){var bit=1<<d;if(!(bestMask&bit))continue;
+   g[best]=d;rows[r2]|=bit;cols[c2]|=bit;boxes[bx2]|=bit;search();
+   if(done)return;
+   g[best]=0;rows[r2]&=~bit;cols[c2]&=~bit;boxes[bx2]&=~bit}
+ })();
+ return done?g:null;
+}
+function fullSolution(rng){
+ var g=new Array(81).fill(0),rows=new Array(9).fill(0),cols=new Array(9).fill(0),boxes=new Array(9).fill(0);
+ (function fill(pos){
+  if(pos===81)return true;
+  var r=Math.floor(pos/9),c=pos%9,bx=boxOf(pos);
+  var ds=shuffle([1,2,3,4,5,6,7,8,9],rng);
+  for(var k=0;k<9;k++){var d=ds[k],bit=1<<d;
+   if((rows[r]|cols[c]|boxes[bx])&bit)continue;
+   g[pos]=d;rows[r]|=bit;cols[c]|=bit;boxes[bx]|=bit;
+   if(fill(pos+1))return true;
+   g[pos]=0;rows[r]&=~bit;cols[c]&=~bit;boxes[bx]&=~bit}
+  return false;
+ })(0);
+ return g;
+}
+/* Generate a puzzle with a unique solution. Digging keeps uniqueness at every step. */
+function generatePuzzle(diffIdx,rng){
+ var target=DIFFS[diffIdx].clues,best=null;
+ for(var attempt=0;attempt<6;attempt++){
+  var sol=fullSolution(rng),puz=sol.slice(),clues=81;
+  var order=shuffle(Array.from({length:81},function(_,i){return i}),rng);
+  /* dig in symmetric pairs first for a pleasing pattern, then singles */
+  for(var pass=0;pass<2&&clues>target;pass++){
+   for(var k=0;k<81&&clues>target;k++){
+    var i=order[k];if(!puz[i])continue;
+    var j=80-i;
+    if(pass===0&&j!==i&&puz[j]&&clues-2>=target){
+     var a=puz[i],b=puz[j];puz[i]=0;puz[j]=0;
+     if(countSolutions(puz,2)===1){clues-=2}else{puz[i]=a;puz[j]=b}
+    }else if(pass===1){
+     var v=puz[i];puz[i]=0;
+     if(countSolutions(puz,2)===1){clues--}else{puz[i]=v}
+    }
+   }
+  }
+  if(!best||clues<best.clues)best={puzzle:puz,solution:sol,clues:clues};
+  if(clues<=target)break;
+ }
+ return best;
+}
+function isComplete(entries,solution){
+ for(var i=0;i<81;i++)if(entries[i]!==solution[i])return false;return true;
+}
+function starsFor(mistakes,hintsUsed){
+ var s=mistakes+hintsUsed;return s<=2?3:(s<=7?2:1);
+}
+function dailySeed(dateStr){return hashStr("zen-sudoku-"+dateStr)}
+if(typeof module!=="undefined"&&module.exports){
+ module.exports={mulberry32:mulberry32,hashStr:hashStr,DIFFS:DIFFS,countSolutions:countSolutions,
+  solveOne:solveOne,fullSolution:fullSolution,generatePuzzle:generatePuzzle,
+  isComplete:isComplete,starsFor:starsFor,dailySeed:dailySeed};
+}
+</script>
+<script>
+"use strict";
+/* ===== CrazyGames SDK (isolated block — swap per portal) ===== */
+var CG={sdk:null,lastMid:0,
+ init:function(){try{if(window.CrazyGames&&CrazyGames.SDK){this.sdk=CrazyGames.SDK;
+   var p=this.sdk.init&&this.sdk.init();if(p&&p.catch)p.catch(function(){});
+   this.call("game","loadingStart");}}catch(e){}},
+ call:function(mod,fn,arg){try{if(this.sdk&&this.sdk[mod]&&this.sdk[mod][fn]){
+   var r=arg!==undefined?this.sdk[mod][fn](arg):this.sdk[mod][fn]();
+   if(r&&r.catch)r.catch(function(){});return r;}}catch(e){}return null},
+ loadingDone:function(){this.call("game","loadingStop")},
+ playStart:function(){this.call("game","gameplayStart")},
+ playStop:function(){this.call("game","gameplayStop")},
+ midgame:function(cb){var now=Date.now();
+   if(!this.sdk||now-this.lastMid<45000){cb&&cb();return}
+   this.lastMid=now;var done=false;var fin=function(){if(!done){done=true;cb&&cb()}};
+   try{this.sdk.ad.requestAd("midgame",{adFinished:fin,adError:fin,adStarted:function(){}})}
+   catch(e){fin()} setTimeout(fin,90000);},
+ rewarded:function(cb){ /* grant locally when SDK absent (dev / other portals) */
+   if(!this.sdk){cb(true);return}
+   var done=false;var fin=function(ok){if(!done){done=true;cb(ok)}};
+   try{this.sdk.ad.requestAd("rewarded",{
+     adFinished:function(){fin(true)},adError:function(){fin(false)},adStarted:function(){}})}
+   catch(e){fin(true)} setTimeout(function(){fin(false)},120000);}
+};
+/* ===== Save ===== */
+var SAVE_KEY="zen-sudoku-v1";
+var S={petals:0,level:1,diff:0,garden:[],dailyLast:"",dailyStreak:0,solved:0,
+ music:true,sfx:true,current:null,best:{}};
+function save(){
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}
+ try{if(CG.sdk&&CG.sdk.data&&CG.sdk.data.setItem)CG.sdk.data.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}
+}
+function load(){
+ try{var raw=localStorage.getItem(SAVE_KEY);if(raw){var o=JSON.parse(raw);
+   for(var k in o)S[k]=o[k];}}catch(e){}
+}
+/* ===== Audio: procedural koto-ish plucks + soft pad ===== */
+var AC=null,musicTimer=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(freq,dur,type,vol,when){
+ if(!S.sfx&&type!=="music")return;if(type==="music"&&!S.music)return;
+ var ac=audio();if(!ac)return;
+ var t=ac.currentTime+(when||0),o=ac.createOscillator(),g=ac.createGain();
+ o.type=type==="music"?"triangle":"sine";o.frequency.value=freq;
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.02);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.05);
+}
+var SCALE=[293.66,349.23,392,440,523.25,587.33,698.46,783.99]; /* D pentatonic-ish */
+function musicStep(){
+ if(!S.music)return;
+ var n=SCALE[Math.floor(Math.random()*SCALE.length)];
+ tone(n,1.8,"music",0.05);
+ if(Math.random()<0.35)tone(n/2,3.2,"music",0.035,0.1);
+ if(Math.random()<0.3)tone(SCALE[Math.floor(Math.random()*SCALE.length)]*2,1.2,"music",0.02,0.55);
+}
+function startMusic(){if(musicTimer)return;musicStep();
+ musicTimer=setInterval(musicStep,2600)}
+function sfxPlace(){tone(660,0.25,"sfx",0.06);tone(990,0.3,"sfx",0.03,0.05)}
+function sfxWrong(){tone(196,0.4,"sfx",0.05)}
+function sfxSelect(){tone(520,0.12,"sfx",0.025)}
+function sfxWin(){[523.25,587.33,698.46,783.99,1046.5].forEach(function(f,i){
+ tone(f,1.4,"sfx",0.06,i*0.16)})}
+/* ===== Garden meta ===== */
+var GARDEN=[
+ {name:"Smooth Stone",desc:"One quiet stone.",cost:15,icon:"🪨"},
+ {name:"Raked Sand",desc:"Circles in the sand.",cost:30,icon:"◎"},
+ {name:"Bamboo Shoot",desc:"It grows toward light.",cost:50,icon:"🎋"},
+ {name:"Stone Lantern",desc:"A warm evening glow.",cost:80,icon:"🏮"},
+ {name:"Koi Pond",desc:"Orange fish, slow circles.",cost:120,icon:"🐠"},
+ {name:"Wooden Bridge",desc:"Cross without hurry.",cost:170,icon:"🌉"},
+ {name:"Maple Tree",desc:"Red leaves in autumn.",cost:230,icon:"🍁"},
+ {name:"Cherry Blossom",desc:"Petals on the breeze.",cost:300,icon:"🌸"},
+ {name:"Small Pagoda",desc:"Five quiet roofs.",cost:400,icon:"🗼"},
+ {name:"Torii Gate",desc:"A threshold of calm.",cost:520,icon:"⛩️"},
+ {name:"Moon Gate",desc:"A perfect circle.",cost:680,icon:"🌕"},
+ {name:"Waterfall",desc:"The sound of letting go.",cost:900,icon:"💧"}
+];
+/* ===== Game state ===== */
+var G=null; /* {puzzle,solution,entries,notes,mistakes,hintsLeft,hintsUsed,elapsed,diff,mode,level,date} */
+var sel=-1,notesMode=false,playing=false,paused=false,undoStack=[],lastReward=0,doubled=false;
+function $(id){return document.getElementById(id)}
+var cellEls=[],padEls=[];
+function fmtTime(s){var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function yesterdayStr(){var d=new Date(Date.now()-864e5);
+ return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+
+function buildBoard(){
+ var board=$("board");board.innerHTML="";cellEls=[];
+ for(var i=0;i<81;i++)(function(i){
+  var c=document.createElement("div");c.className="cell";
+  if(i%9===2||i%9===5)c.className+=" br";
+  if(Math.floor(i/9)===2||Math.floor(i/9)===5)c.className+=" bb";
+  c.onclick=function(){selectCell(i)};
+  board.appendChild(c);cellEls.push(c);
+ })(i);
+ var pad=$("pad");pad.innerHTML="";padEls=[];
+ for(var d=1;d<=9;d++)(function(d){
+  var b=document.createElement("button");b.className="padBtn";
+  b.innerHTML=d+"<small></small>";
+  b.onclick=function(){inputNumber(d)};
+  pad.appendChild(b);padEls.push(b);
+ })(d);
+}
+function render(){
+ if(!G)return;
+ var selVal=sel>=0?G.entries[sel]:0;
+ for(var i=0;i<81;i++){
+  var c=cellEls[i],cls="cell";
+  if(i%9===2||i%9===5)cls+=" br";
+  if(Math.floor(i/9)===2||Math.floor(i/9)===5)cls+=" bb";
+  if(sel>=0&&i!==sel){
+   var r=Math.floor(i/9),sr=Math.floor(sel/9);
+   if(r===sr||i%9===sel%9||boxOf(i)===boxOf(sel))cls+=" hl";
+   if(selVal&&G.entries[i]===selVal)cls+=" same";
+  }
+  if(i===sel)cls+=" sel";
+  if(G.puzzle[i])cls+=" given";
+  else if(G.entries[i])cls+=G.entries[i]===G.solution[i]?" user":" wrong";
+  c.className=cls;
+  if(G.entries[i]){c.innerHTML='<span class="num">'+G.entries[i]+"</span>"}
+  else if(G.notes[i]){
+   var h='<span class="notes">';
+   for(var d=1;d<=9;d++)h+="<span>"+((G.notes[i]>>d&1)?d:"")+"</span>";
+   c.innerHTML=h+"</span>";
+  }else c.innerHTML="";
+ }
+ for(var d2=1;d2<=9;d2++){
+  var left=9;for(var j=0;j<81;j++)if(G.entries[j]===d2&&G.entries[j]===G.solution[j])left--;
+  padEls[d2-1].innerHTML=d2+"<small>"+(left>0?left+" left":"✓")+"</small>";
+  padEls[d2-1].className="padBtn"+(left<=0?" done":"");
+ }
+ $("petals").textContent="🌸 "+S.petals;
+ $("timer").textContent=fmtTime(G.elapsed);
+ $("hintBtn").textContent="💡 Hint ("+G.hintsLeft+")";
+ $("notesBtn").className="tool"+(notesMode?" on":"");
+ var label=G.mode==="daily"?"📅 Daily Garden":("Level "+G.level+" · "+DIFFS[G.diff].name);
+ $("goal").textContent=label+" · mistakes "+G.mistakes;
+}
+function setStatus(t){$("status").textContent=t}
+function selectCell(i){if(!playing||paused)return;sel=i;sfxSelect();render()}
+function snapshot(){undoStack.push({entries:G.entries.slice(),notes:G.notes.slice(),
+ mistakes:G.mistakes});if(undoStack.length>200)undoStack.shift()}
+function persistCurrent(){S.current=G;save()}
+function inputNumber(d){
+ if(!playing||paused||sel<0||!G)return;
+ if(G.puzzle[sel]){setStatus("That number is carved in stone.");return}
+ if(G.entries[sel]===G.solution[sel]&&G.entries[sel]){setStatus("Already placed, perfectly.");return}
+ snapshot();
+ if(notesMode&&!G.entries[sel]){
+  G.notes[sel]^=(1<<d);sfxSelect();render();persistCurrent();return;
+ }
+ G.entries[sel]=d;G.notes[sel]=0;
+ if(d===G.solution[sel]){
+  sfxPlace();clearNotesAround(sel,d);
+  setStatus(["Nice and calm.","One more stone placed.","The garden takes shape.","Steady breathing."][Math.floor(Math.random()*4)]);
+ }else{
+  G.mistakes++;sfxWrong();
+  setStatus("Not quite — no harm done. Try again. 🌿");
+ }
+ render();persistCurrent();
+ if(isComplete(G.entries,G.solution))win();
+}
+function clearNotesAround(i,d){
+ var r=Math.floor(i/9),c=i%9;
+ for(var j=0;j<81;j++)
+  if(Math.floor(j/9)===r||j%9===c||boxOf(j)===boxOf(i))G.notes[j]&=~(1<<d);
+}
+function eraseCell(){
+ if(!playing||paused||sel<0||!G||G.puzzle[sel])return;
+ if(G.entries[sel]&&G.entries[sel]===G.solution[sel])return;
+ snapshot();G.entries[sel]=0;G.notes[sel]=0;sfxSelect();render();persistCurrent();
+}
+function undo(){
+ if(!playing||paused||!undoStack.length)return;
+ var s=undoStack.pop();G.entries=s.entries;G.notes=s.notes;G.mistakes=s.mistakes;
+ sfxSelect();render();persistCurrent();
+}
+function useHint(){
+ if(!playing||paused||!G)return;
+ if(G.hintsLeft<=0){
+  setStatus("Out of free hints — watch a short ad for 3 more? 🎬");
+  CG.rewarded(function(ok){
+   if(ok){G.hintsLeft+=3;setStatus("+3 hints. The garden provides. 💡");render();persistCurrent()}
+   else setStatus("No ad available right now. Undo is always free. 🌿");
+  });
+  return;
+ }
+ var target=-1;
+ if(sel>=0&&!G.puzzle[sel]&&G.entries[sel]!==G.solution[sel])target=sel;
+ else{var open=[];for(var i=0;i<81;i++)
+   if(G.entries[i]!==G.solution[i])open.push(i);
+  if(open.length)target=open[Math.floor(Math.random()*open.length)];}
+ if(target<0)return;
+ snapshot();G.hintsLeft--;G.hintsUsed++;
+ G.entries[target]=G.solution[target];G.notes[target]=0;sel=target;
+ clearNotesAround(target,G.solution[target]);sfxPlace();
+ setStatus("A hint, gently given. 💡");
+ render();persistCurrent();
+ if(isComplete(G.entries,G.solution))win();
+}
+function startPuzzle(diff,mode,seed){
+ var rng=seed!==undefined?mulberry32(seed):mulberry32((Math.random()*4294967296)>>>0);
+ setStatus("Raking the sand… generating a unique puzzle.");
+ var gen=generatePuzzle(diff,rng);
+ G={puzzle:gen.puzzle,solution:gen.solution,entries:gen.puzzle.slice(),
+    notes:new Array(81).fill(0),mistakes:0,hintsLeft:3,hintsUsed:0,elapsed:0,
+    diff:diff,mode:mode,level:S.level,date:mode==="daily"?todayStr():""};
+ sel=-1;undoStack=[];notesMode=false;paused=false;doubled=false;
+ playing=true;persistCurrent();
+ hideAll();render();CG.playStart();
+ setStatus(mode==="daily"?"Today's garden. One solution, waiting. 📅":
+   DIFFS[diff].name+" puzzle — "+gen.clues+" stones already placed. 🍃");
+}
+function resumePuzzle(){
+ if(!S.current)return false;
+ G=S.current;sel=-1;undoStack=[];notesMode=false;paused=false;playing=true;
+ hideAll();render();CG.playStart();
+ setStatus("Welcome back. Breathe, and continue. 🌿");
+ return true;
+}
+function win(){
+ playing=false;CG.playStop();sfxWin();
+ var stars=starsFor(G.mistakes,G.hintsUsed);
+ lastReward=DIFFS[G.diff].petals+(stars-1)*5;
+ if(G.mode==="daily"){
+  lastReward+=20;
+  if(S.dailyLast!==G.date){
+   S.dailyStreak=(S.dailyLast===yesterdayStr())?S.dailyStreak+1:1;
+   S.dailyLast=G.date;
+  }
+ }else S.level++;
+ S.petals+=lastReward;S.solved++;
+ var key=DIFFS[G.diff].id;
+ if(!S.best[key]||G.elapsed<S.best[key])S.best[key]=G.elapsed;
+ S.current=null;save();render();
+ $("winStars").textContent="★★★".slice(0,stars)+"☆☆☆".slice(0,3-stars);
+ $("winTitle").textContent=G.mode==="daily"?"Daily Garden Complete 🌸":"Puzzle Complete 🌸";
+ $("winText").textContent="Time "+fmtTime(G.elapsed)+" · mistakes "+G.mistakes+
+  " · hints "+G.hintsUsed+" · +"+lastReward+" petals"+
+  (G.mode==="daily"?" · streak "+S.dailyStreak+" 🔥":"");
+ $("doubleBtn").className="big";
+ $("winOv").className="overlay";
+}
+function hideAll(){
+ ["menuOv","winOv","gardenOv","howOv","pauseOv"].forEach(function(id){
+  $(id).className="overlay hidden"});
+}
+function showMenu(){
+ if(playing){playing=false;CG.playStop()}
+ hideAll();$("menuOv").className="overlay";
+ $("menuStats").textContent="🌸 "+S.petals+" petals · Level "+S.level+
+  " · solved "+S.solved+(S.dailyStreak?" · streak "+S.dailyStreak+" 🔥":"");
+ $("continueBtn").className=S.current?"big":"big hidden";
+ $("dailyBtn").textContent=S.dailyLast===todayStr()?
+  "📅 Daily Garden ✓ done (streak "+S.dailyStreak+")":"📅 Daily Garden";
+ renderDiffs();
+}
+function renderDiffs(){
+ var row=$("diffRow");row.innerHTML="";
+ DIFFS.forEach(function(d,i){
+  var b=document.createElement("button");
+  b.className="diff"+(S.diff===i?" on":"");
+  b.innerHTML=d.name+"<small>"+d.clues+" clues · 🌸"+d.petals+"</small>";
+  b.onclick=function(){S.diff=i;save();renderDiffs();sfxSelect()};
+  row.appendChild(b);
+ });
+}
+/* ===== Garden rendering ===== */
+function drawGarden(){
+ var cv=$("gardenCanvas");if(!cv||!cv.getContext)return;
+ var ctx=cv.getContext("2d");if(!ctx)return;
+ var W=cv.width,H=cv.height,own=S.garden;
+ ctx.fillStyle="#efe6cf";ctx.fillRect(0,0,W,H);
+ /* raked sand circles */
+ ctx.strokeStyle="#d8c9a8";ctx.lineWidth=2;
+ for(var r=18;r<150;r+=16){ctx.beginPath();ctx.arc(W*0.32,H*0.62,r,0,7);ctx.stroke()}
+ ctx.fillStyle="#b7d3a8";ctx.fillRect(0,H*0.78,W,H*0.22);
+ function has(i){return own.indexOf(i)>=0}
+ if(has(0)){ctx.fillStyle="#8d8577";ctx.beginPath();
+  ctx.ellipse(W*0.32,H*0.62,34,22,0,0,7);ctx.fill();
+  ctx.fillStyle="#a49a88";ctx.beginPath();ctx.ellipse(W*0.30,H*0.57,20,12,0,0,7);ctx.fill()}
+ if(has(2)){ctx.strokeStyle="#4e7d4a";ctx.lineWidth=7;
+  [0.86,0.91,0.96].forEach(function(x,k){ctx.beginPath();
+   ctx.moveTo(W*x,H*0.85);ctx.lineTo(W*x,H*(0.18+k*0.08));ctx.stroke();
+   ctx.strokeStyle="#7fae7a";ctx.lineWidth=2;
+   for(var y=0.3;y<0.8;y+=0.14){ctx.beginPath();ctx.moveTo(W*x-5,H*y);ctx.lineTo(W*x+5,H*y);ctx.stroke()}
+   ctx.strokeStyle="#4e7d4a";ctx.lineWidth=7})}
+ if(has(3)){ctx.fillStyle="#6e675c";ctx.fillRect(W*0.62,H*0.52,10,H*0.3);
+  ctx.fillRect(W*0.62-13,H*0.42,36,22);ctx.fillStyle="#ffd98a";
+  ctx.fillRect(W*0.62-7,H*0.46,24,13);
+  ctx.fillStyle="#575046";ctx.beginPath();ctx.moveTo(W*0.62-18,H*0.42);
+  ctx.lineTo(W*0.62+5,H*0.33);ctx.lineTo(W*0.62+28,H*0.42);ctx.fill()}
+ if(has(4)){ctx.fillStyle="#9fd3d8";ctx.beginPath();
+  ctx.ellipse(W*0.55,H*0.86,86,24,0,0,7);ctx.fill();
+  ctx.fillStyle="#e07b39";[[0.48,0.85],[0.60,0.88],[0.55,0.83]].forEach(function(p){
+   ctx.beginPath();ctx.ellipse(W*p[0],H*p[1],11,5,0.4,0,7);ctx.fill()})}
+ if(has(5)){ctx.strokeStyle="#a0522d";ctx.lineWidth=6;ctx.beginPath();
+  ctx.arc(W*0.55,H*0.98,80,Math.PI*1.15,Math.PI*1.85);ctx.stroke()}
+ if(has(6)||has(7)){var cx=W*0.14,cy=H*0.34;
+  ctx.strokeStyle="#6b4a2f";ctx.lineWidth=8;ctx.beginPath();
+  ctx.moveTo(cx,H*0.85);ctx.quadraticCurveTo(cx+8,H*0.55,cx,cy);ctx.stroke();
+  ctx.fillStyle=has(7)?"#f2b8c6":"#c94f38";
+  [[0,0],[-30,14],[30,10],[-16,-24],[20,-20],[0,26]].forEach(function(o){
+   ctx.beginPath();ctx.arc(cx+o[0],cy+o[1],24,0,7);ctx.fill()})}
+ if(has(8)){ctx.fillStyle="#8d8577";
+  for(var t=0;t<4;t++){var w=54-t*10,y=H*0.72-t*30;
+   ctx.fillRect(W*0.74-w/2,y,w,24);
+   ctx.fillStyle="#575046";ctx.beginPath();
+   ctx.moveTo(W*0.74-w/2-7,y);ctx.lineTo(W*0.74,y-13);ctx.lineTo(W*0.74+w/2+7,y);ctx.fill();
+   ctx.fillStyle="#8d8577"}}
+ if(has(9)){ctx.fillStyle="#c0392b";
+  ctx.fillRect(W*0.40,H*0.16,8,H*0.5);ctx.fillRect(W*0.52,H*0.16,8,H*0.5);
+  ctx.fillRect(W*0.36,H*0.12,W*0.21,10);ctx.fillRect(W*0.39,H*0.26,W*0.15,7)}
+ if(has(10)){ctx.strokeStyle="#8a7a5c";ctx.lineWidth=9;ctx.beginPath();
+  ctx.arc(W*0.46,H*0.55,44,0,7);ctx.stroke()}
+ if(has(11)){ctx.fillStyle="#bfe3ea";
+  ctx.fillRect(W*0.02,0,26,H*0.8);
+  ctx.fillStyle="#e8f6f9";for(var s=0;s<5;s++)ctx.fillRect(W*0.02+3+s*5,0,2,H*0.8)}
+ if(!own.length){ctx.fillStyle="#7a6a4d";ctx.font="italic 17px Georgia";
+  ctx.textAlign="center";ctx.fillText("An empty garden, full of possibility.",W/2,H/2)}
+}
+function showGarden(){
+ hideAll();$("gardenOv").className="overlay";
+ $("gardenText").textContent="🌸 "+S.petals+" petals · "+S.garden.length+"/"+GARDEN.length+" grown";
+ drawGarden();
+ var list=$("gardenList");list.innerHTML="";
+ GARDEN.forEach(function(item,i){
+  var owned=S.garden.indexOf(i)>=0;
+  var row=document.createElement("div");row.className="gItem";
+  var info=document.createElement("div");info.className="gName";
+  info.innerHTML=item.icon+" <b>"+item.name+"</b><small>"+item.desc+"</small>";
+  var btn=document.createElement("button");btn.className="gBuy";
+  btn.textContent=owned?"✓ Grown":"🌸 "+item.cost;
+  btn.disabled=owned||S.petals<item.cost;
+  btn.onclick=function(){
+   if(S.petals<item.cost||S.garden.indexOf(i)>=0)return;
+   S.petals-=item.cost;S.garden.push(i);save();sfxWin();showGarden();render();
+  };
+  row.appendChild(info);row.appendChild(btn);list.appendChild(row);
+ });
+}
+/* ===== Background: washi, enso, bamboo ===== */
+var leaves=[];
+function drawBg(){
+ var cv=$("bg");if(!cv||!cv.getContext)return;
+ var W=window.innerWidth||800,H=window.innerHeight||600;
+ if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;
+ var ctx=cv.getContext("2d");if(!ctx)return;
+ var grad=ctx.createLinearGradient(0,0,0,H);
+ grad.addColorStop(0,"#f7efdb");grad.addColorStop(1,"#e9dcbc");
+ ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ /* enso circle */
+ ctx.strokeStyle="rgba(43,38,32,0.16)";ctx.lineWidth=Math.max(10,W*0.016);
+ ctx.lineCap="round";ctx.beginPath();
+ ctx.arc(W*0.82,H*0.24,Math.min(W,H)*0.17,0.6,5.6);ctx.stroke();
+ /* bamboo stalks at edges */
+ [0.025,0.06,0.955].forEach(function(x,k){
+  ctx.strokeStyle=k===1?"rgba(78,125,74,0.35)":"rgba(78,125,74,0.5)";
+  ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(W*x,H);ctx.lineTo(W*x+(k-1)*14,0);ctx.stroke();
+  ctx.strokeStyle="rgba(51,81,47,0.5)";ctx.lineWidth=2;
+  for(var y=0.12;y<1;y+=0.16){ctx.beginPath();
+   ctx.moveTo(W*x-6,H*y);ctx.lineTo(W*x+6,H*y);ctx.stroke()}
+  ctx.fillStyle="rgba(127,174,122,0.55)";
+  for(var l=0;l<6;l++){var ly=H*(0.08+l*0.15);
+   ctx.beginPath();ctx.ellipse(W*x+(l%2?20:-20),ly,20,5,l%2?0.5:-0.5,0,7);ctx.fill()}
+ });
+ /* drifting petals */
+ ctx.fillStyle="rgba(242,184,198,0.75)";
+ leaves.forEach(function(p){
+  ctx.beginPath();ctx.ellipse(p.x*W,p.y*H,6,3.5,p.rot,0,7);ctx.fill();
+  p.y+=p.v;p.x+=Math.sin(p.rot)*0.0006;p.rot+=0.01;
+  if(p.y>1.02){p.y=-0.02;p.x=Math.random()}
+ });
+}
+function layout(){
+ var main=$("main"),board=$("board");
+ var w=main.clientWidth||window.innerWidth||800;
+ var h=main.clientHeight||window.innerHeight||600;
+ var portrait=(window.innerHeight||600)>(window.innerWidth||800);
+ var size=portrait?Math.min(w-8,h*0.60):Math.min(h-8,w*0.60);
+ size=Math.max(240,Math.floor(size));
+ board.style.width=size+"px";board.style.height=size+"px";
+ board.style.setProperty("--bs",size+"px");
+ drawBg();
+}
+/* ===== Wiring ===== */
+function init(){
+ load();CG.init();buildBoard();
+ if(S.current){G=S.current}else{
+  /* preview board behind menu */
+  var gen=generatePuzzle(0,mulberry32(20261215));
+  G={puzzle:gen.puzzle,solution:gen.solution,entries:gen.puzzle.slice(),
+     notes:new Array(81).fill(0),mistakes:0,hintsLeft:3,hintsUsed:0,elapsed:0,
+     diff:0,mode:"level",level:S.level,date:""};
+ }
+ render();layout();showMenu();CG.loadingDone();
+ for(var i=0;i<14;i++)leaves.push({x:Math.random(),y:Math.random(),
+  v:0.0006+Math.random()*0.0012,rot:Math.random()*6});
+ setInterval(drawBg,90);
+ setInterval(function(){
+  if(playing&&!paused&&!document.hidden){G.elapsed++;$("timer").textContent=fmtTime(G.elapsed);
+   if(G.elapsed%10===0)persistCurrent()}
+ },1000);
+ window.addEventListener("resize",layout);
+ document.addEventListener("keydown",function(e){
+  if(!playing||paused)return;
+  if(e.key>="1"&&e.key<="9")inputNumber(parseInt(e.key,10));
+  else if(e.key==="Backspace"||e.key==="Delete")eraseCell();
+  else if(e.key==="n"||e.key==="N")toggleNotes();
+  else if(sel>=0&&e.key.indexOf("Arrow")===0){
+   var r=Math.floor(sel/9),c=sel%9;
+   if(e.key==="ArrowUp")r=Math.max(0,r-1);
+   if(e.key==="ArrowDown")r=Math.min(8,r+1);
+   if(e.key==="ArrowLeft")c=Math.max(0,c-1);
+   if(e.key==="ArrowRight")c=Math.min(8,c+1);
+   sel=r*9+c;render();if(e.preventDefault)e.preventDefault();
+  }
+ });
+ document.addEventListener("pointerdown",function(){audio();startMusic()});
+ $("musicBtn").onclick=function(){S.music=!S.music;save();syncToggles();
+  if(S.music){audio();startMusic()}};
+ $("sfxBtn").onclick=function(){S.sfx=!S.sfx;save();syncToggles()};
+ $("menuBtn").onclick=function(){persistIfPlaying();showMenu()};
+ $("continueBtn").onclick=function(){if(!resumePuzzle())startPuzzle(S.diff,"level")};
+ $("newBtn").onclick=function(){startPuzzle(S.diff,"level")};
+ $("dailyBtn").onclick=function(){
+  startPuzzle(1,"daily",dailySeed(todayStr()))};
+ $("gardenBtn").onclick=showGarden;
+ $("gardenClose").onclick=showMenu;
+ $("howBtn").onclick=function(){hideAll();$("howOv").className="overlay"};
+ $("howClose").onclick=showMenu;
+ $("notesBtn").onclick=toggleNotes;
+ $("undoBtn").onclick=undo;
+ $("eraseBtn").onclick=eraseCell;
+ $("hintBtn").onclick=useHint;
+ $("pauseBtn").onclick=function(){if(!playing)return;paused=true;
+  $("pauseOv").className="overlay";CG.playStop()};
+ $("resumeBtn").onclick=function(){paused=false;
+  $("pauseOv").className="overlay hidden";if(playing)CG.playStart()};
+ $("pauseMenuBtn").onclick=function(){paused=false;persistIfPlaying();showMenu()};
+ $("nextBtn").onclick=function(){
+  CG.midgame(function(){startPuzzle(S.diff,"level")})};
+ $("winMenuBtn").onclick=showMenu;
+ $("doubleBtn").onclick=function(){
+  if(doubled)return;
+  CG.rewarded(function(ok){
+   if(ok&&!doubled){doubled=true;S.petals+=lastReward;save();render();
+    $("winText").textContent+=" · doubled! 🌸🌸";
+    $("doubleBtn").className="big hidden";sfxWin()}
+  })};
+ syncToggles();
+}
+function persistIfPlaying(){if(playing&&G)persistCurrent()}
+function toggleNotes(){notesMode=!notesMode;sfxSelect();render();
+ setStatus(notesMode?"✎ Notes mode — pencil in candidates.":"Number mode.")}
+function syncToggles(){
+ $("musicBtn").className="icon"+(S.music?"":" off");
+ $("sfxBtn").className="icon"+(S.sfx?"":" off");
+}
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+</script>
+</body></html>

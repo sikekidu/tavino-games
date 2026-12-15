@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Crystal Mines: Treasure Sweep</title>
+<meta name="description" content="Sweep a glowing crystal cave, flag the traps, and collect gems. No guessing, no timers — every board is solver-verified solvable by logic alone.">
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(120% 90% at 50% 0%,#3b1d63 0%,#22103f 45%,#120826 100%);
+    color:#f2eaff;user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  #wrap{height:100dvh;max-width:980px;margin:0 auto;display:flex;flex-direction:column;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:6px;min-height:44px}
+  .pill{
+    display:flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;white-space:nowrap;
+    background:rgba(88,48,150,.45);border:1px solid rgba(190,150,255,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 8px rgba(0,0,0,.35);
+    font-weight:800;font-size:15px;
+  }
+  .pill small{font-weight:700;opacity:.75;font-size:11px;letter-spacing:.4px}
+  #levelPill{background:linear-gradient(180deg,#7b3fd4,#5b27a8)}
+  #gemPill{color:#9ff5e4}
+  #trapPill{color:#ffb3e2}
+  .spacer{flex:1}
+  .iconBtn{
+    width:42px;height:42px;flex:none;border-radius:13px;border:1px solid rgba(190,150,255,.5);
+    background:rgba(88,48,150,.5);color:#f2eaff;font-size:19px;font-weight:800;cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 8px rgba(0,0,0,.35);
+  }
+  .iconBtn.off{opacity:.42}
+  .iconBtn:active{transform:translateY(1px)}
+  #stage{position:relative;flex:1;min-height:0;margin:6px 0}
+  #gameCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:18px}
+  footer{display:flex;gap:6px;min-height:50px}
+  .toolBtn{
+    flex:1;border-radius:15px;border:1px solid rgba(190,150,255,.5);cursor:pointer;
+    background:linear-gradient(180deg,rgba(123,63,212,.75),rgba(74,32,140,.85));
+    color:#fff;font-family:inherit;font-weight:800;font-size:15px;padding:8px 2px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 10px rgba(0,0,0,.4);
+  }
+  .toolBtn small{display:block;font-size:10px;font-weight:700;opacity:.8;letter-spacing:.3px}
+  .toolBtn.active{background:linear-gradient(180deg,#17b8a6,#0b7d74);border-color:#7df5e2;color:#eafffb}
+  .toolBtn:disabled{opacity:.38;cursor:default}
+  .toolBtn:active:not(:disabled){transform:translateY(1px)}
+  #toast{
+    position:absolute;left:50%;top:14px;transform:translateX(-50%) translateY(-8px);z-index:30;
+    background:rgba(24,10,48,.92);border:1px solid rgba(125,245,226,.6);color:#d9fff7;
+    padding:8px 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;white-space:nowrap;max-width:94%;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #overlay{
+    position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+    background:rgba(14,5,34,.55);backdrop-filter:blur(2px);border-radius:18px;padding:12px;
+  }
+  #overlay.show{display:flex}
+  .panel{
+    width:min(440px,96%);max-height:96%;overflow-y:auto;text-align:center;
+    background:linear-gradient(180deg,rgba(64,32,118,.96),rgba(34,16,72,.97));
+    border:1px solid rgba(200,165,255,.55);border-radius:22px;padding:20px 18px 16px;
+    box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  .panel h1{
+    margin:0 0 2px;font-size:38px;line-height:1.02;letter-spacing:.5px;font-weight:900;
+    background:linear-gradient(180deg,#ffffff,#c9a6ff 55%,#8f5fe8);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 0 rgba(20,5,45,.8));
+  }
+  .panel h2{margin:0 0 8px;font-size:26px;font-weight:900;color:#e9dcff}
+  .sub{color:#9ff5e4;font-weight:800;letter-spacing:2.5px;font-size:13px;margin-bottom:10px}
+  .panel p{margin:8px 0;color:#d8c8f5;font-size:14.5px;line-height:1.45}
+  .bigBtn{
+    display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:16px;cursor:pointer;
+    font-family:inherit;font-size:18px;font-weight:900;color:#06231f;
+    background:linear-gradient(180deg,#5ff2d8,#14b8a2);box-shadow:0 5px 0 #0a6e62,0 10px 22px rgba(0,0,0,.4);
+  }
+  .bigBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #0a6e62}
+  .midBtn{
+    display:block;width:100%;margin:8px 0;padding:12px;border-radius:16px;cursor:pointer;
+    font-family:inherit;font-size:16px;font-weight:800;color:#f2eaff;
+    background:linear-gradient(180deg,#8b4fe0,#6530b8);border:1px solid rgba(210,180,255,.6);
+    box-shadow:0 4px 0 #3c1a75,0 8px 18px rgba(0,0,0,.35);
+  }
+  .midBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #3c1a75}
+  .ghostBtn{
+    display:block;width:100%;margin:6px 0;padding:10px;border-radius:14px;cursor:pointer;
+    font-family:inherit;font-size:15px;font-weight:800;color:#cdb4f7;background:transparent;
+    border:1px solid rgba(190,150,255,.45);
+  }
+  .stars{font-size:40px;letter-spacing:6px;color:#ffd75e;text-shadow:0 0 18px rgba(255,190,60,.65);margin:4px 0}
+  .stars .dim{color:#5a4386;text-shadow:none}
+  .shopGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+  .shopItem{
+    border:1px solid rgba(190,150,255,.4);border-radius:15px;padding:10px 6px;
+    background:rgba(46,22,92,.65);font-size:13px;font-weight:800;color:#e9dcff;
+  }
+  .shopItem .ico{font-size:26px;display:block;margin-bottom:3px}
+  .shopItem button{
+    margin-top:6px;border:none;border-radius:999px;padding:6px 14px;cursor:pointer;
+    font-family:inherit;font-weight:900;font-size:13px;color:#06231f;background:linear-gradient(180deg,#5ff2d8,#14b8a2);
+  }
+  .shopItem button:disabled{opacity:.4;cursor:default}
+  .shopItem.owned{border-color:#3fe0c5;color:#9ff5e4}
+  .how{text-align:left;font-size:14px;line-height:1.55;color:#d8c8f5}
+  .how b{color:#9ff5e4}
+  @media (max-width:430px){
+    #wrap{padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+    .pill{font-size:13px;padding:5px 8px}
+    .pill small{display:none}
+    .iconBtn{width:38px;height:38px;font-size:17px}
+    .toolBtn{font-size:13.5px}
+    .panel h1{font-size:32px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="pill" id="levelPill">◆ <span id="levelText">Level 1</span></div>
+    <div class="pill" id="gemPill">💎 <span id="gemText">0</span></div>
+    <div class="pill" id="trapPill">✦ <span id="trapText">0</span><small>TRAPS</small></div>
+    <div class="spacer"></div>
+    <button class="iconBtn" id="musicBtn" title="Music">♫</button>
+    <button class="iconBtn" id="soundBtn" title="Sound">♪</button>
+    <button class="iconBtn" id="pauseBtn" title="Pause">❚❚</button>
+  </header>
+  <div id="stage">
+    <canvas id="gameCanvas"></canvas>
+    <div id="toast"></div>
+    <div id="overlay"></div>
+  </div>
+  <footer>
+    <button class="toolBtn" id="flagBtn">⚑ Flag<small>tap mode</small></button>
+    <button class="toolBtn" id="undoBtn">↩ Undo<small>free</small></button>
+    <button class="toolBtn" id="hintBtn">✨ Hint<small id="hintCount">3 left</small></button>
+    <button class="toolBtn" id="restartBtn">⟳ Restart<small>free</small></button>
+    <button class="toolBtn" id="menuBtn">☰ Menu<small>cave</small></button>
+  </footer>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   Crystal Mines: Treasure Sweep
+   Minesweeper in a glowing crystal cave. Fairness first:
+   first click always safe, every board solver-verified solvable
+   by logic alone (no guessing), free undo, rewarded revive.
+   ============================================================ */
+
+/* ================= RNG ================= */
+function hashSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ================= Level config ================= */
+function levelConfig(level){
+  const w=Math.min(8+Math.floor((level-1)/5),12);
+  const h=Math.min(10+Math.floor((level-1)/4),16);
+  const density=Math.min(0.12+(level-1)*0.0016,0.17);
+  const mines=Math.max(6,Math.round(w*h*density));
+  return {w,h,mines};
+}
+function dailyConfig(){return {w:10,h:14,mines:22};}
+
+/* ================= Board logic (pure, testable) ================= */
+function neighborsOf(w,h,idx){
+  const x=idx%w,y=(idx/w)|0,out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&nx<w&&ny>=0&&ny<h)out.push(ny*w+nx);
+  }
+  return out;
+}
+function computeNumbers(w,h,mineSet){
+  const nums=new Array(w*h).fill(0);
+  mineSet.forEach(m=>{neighborsOf(w,h,m).forEach(n=>{if(!mineSet.has(n))nums[n]++;});});
+  return nums;
+}
+function floodReveal(w,h,nums,revealed,start){
+  const stack=[start];
+  while(stack.length){
+    const c=stack.pop();
+    if(revealed.has(c))continue;
+    revealed.add(c);
+    if(nums[c]===0)neighborsOf(w,h,c).forEach(n=>{if(!revealed.has(n))stack.push(n);});
+  }
+}
+/* Logic solver: basic rules + subset-difference reasoning.
+   Given numbers and an initial revealed set, deduce every cell
+   that logic alone can settle. Returns revealed set, known mines,
+   and whether all safe cells were revealed (no guessing needed). */
+function logicSolve(w,h,nums,revealedInit,flagInit){
+  const revealed=new Set(revealedInit);
+  const knownMines=new Set(flagInit||[]);
+  const total=w*h;
+  let progressed=true,guard=0;
+  while(progressed&&guard++<200){
+    progressed=false;
+    const constraints=[];
+    revealed.forEach(c=>{
+      if(nums[c]<=0)return;
+      const unknown=[];let flagged=0;
+      neighborsOf(w,h,c).forEach(n=>{
+        if(knownMines.has(n))flagged++;
+        else if(!revealed.has(n))unknown.push(n);
+      });
+      if(unknown.length)constraints.push({cells:unknown,rem:nums[c]-flagged});
+    });
+    const safe=new Set(),mines=new Set();
+    const apply=(cells,rem)=>{
+      if(rem===0)cells.forEach(c=>safe.add(c));
+      else if(rem===cells.length)cells.forEach(c=>mines.add(c));
+    };
+    constraints.forEach(k=>apply(k.cells,k.rem));
+    if(!safe.size&&!mines.size){
+      /* subset reasoning only when basic rules stall */
+      const sets=constraints.map(k=>({set:new Set(k.cells),cells:k.cells,rem:k.rem}));
+      outer:
+      for(let i=0;i<sets.length;i++)for(let j=0;j<sets.length;j++){
+        if(i===j)continue;
+        const A=sets[i],B=sets[j];
+        if(A.cells.length>=B.cells.length)continue;
+        let subset=true;
+        for(const c of A.cells)if(!B.set.has(c)){subset=false;break;}
+        if(!subset)continue;
+        const diff=B.cells.filter(c=>!A.set.has(c));
+        apply(diff,B.rem-A.rem);
+        if(safe.size||mines.size)break outer;
+      }
+    }
+    mines.forEach(m=>{if(!knownMines.has(m)){knownMines.add(m);progressed=true;}});
+    safe.forEach(s=>{
+      if(!revealed.has(s)&&!knownMines.has(s)){floodReveal(w,h,nums,revealed,s);progressed=true;}
+    });
+  }
+  return {revealed,knownMines,complete:revealed.size+knownMines.size>=total};
+}
+/* Generate a board whose mines avoid the first click's 3x3 and
+   which the logic solver can fully clear from that opening.
+   Retries placements; as a last resort drops one trap at a time
+   (still solver-verified) so a no-guess board always exists. */
+function generateBoard(cfg,seed,startIdx){
+  const {w,h}=cfg;
+  const rng=mulberry32(seed>>>0);
+  const excluded=new Set([startIdx,...neighborsOf(w,h,startIdx)]);
+  const candidates=[];
+  for(let i=0;i<w*h;i++)if(!excluded.has(i))candidates.push(i);
+  for(let mineCount=cfg.mines;mineCount>=5;mineCount--){
+    const attempts=mineCount===cfg.mines?500:250;
+    for(let a=0;a<attempts;a++){
+      const pool=candidates.slice();
+      for(let i=pool.length-1;i>0;i--){const j=(rng()*(i+1))|0;const t=pool[i];pool[i]=pool[j];pool[j]=t;}
+      const mines=new Set(pool.slice(0,mineCount));
+      const nums=computeNumbers(w,h,mines);
+      const revealed=new Set();floodReveal(w,h,nums,revealed,startIdx);
+      const solved=logicSolve(w,h,nums,revealed,[]);
+      if(solved.complete)return {mines,nums,mineCount,attempts:a+1};
+    }
+  }
+  /* Extremely defensive fallback (unreachable in sims): sparse board. */
+  const mines=new Set(candidates.slice(0,5));
+  return {mines,nums:computeNumbers(w,h,mines),mineCount:5,attempts:-1};
+}
+
+/* ================= Game state ================= */
+function createGame(opts){
+  const cfg=opts.daily?dailyConfig():levelConfig(opts.level);
+  return {
+    level:opts.level,daily:!!opts.daily,seed:opts.seed>>>0,
+    w:cfg.w,h:cfg.h,mineCount:cfg.mines,
+    mines:null,nums:null,
+    revealed:new Set(),flags:new Set(),
+    status:'ready', /* ready | playing | won | trapped */
+    trapCell:-1,revives:0,undos:0,hints:3,hintsUsed:0,
+    history:[],awarded:false,genAttempts:0
+  };
+}
+function snapshot(g){
+  return {
+    revealed:[...g.revealed],flags:[...g.flags],status:g.status,
+    trapCell:g.trapCell,revives:g.revives,hints:g.hints
+  };
+}
+function pushHistory(g){g.history.push(snapshot(g));if(g.history.length>300)g.history.shift();}
+function undoGame(g){
+  const s=g.history.pop();
+  if(!s)return false;
+  g.revealed=new Set(s.revealed);g.flags=new Set(s.flags);
+  g.status=s.status==='ready'&&g.mines?'playing':s.status;
+  g.trapCell=s.trapCell;g.revives=s.revives;g.hints=s.hints;
+  g.undos++;
+  return true;
+}
+function ensureMines(g,startIdx){
+  if(g.mines)return;
+  const gen=generateBoard({w:g.w,h:g.h,mines:g.mineCount},g.seed,startIdx);
+  g.mines=gen.mines;g.nums=gen.nums;g.mineCount=gen.mineCount;g.genAttempts=gen.attempts;
+}
+function checkWin(g){
+  if(g.revealed.size>=g.w*g.h-g.mineCount){g.status='won';return true;}
+  return false;
+}
+/* Returns event string: 'reveal'|'trap'|'win'|'none'|'chord-trap'... */
+function revealCell(g,idx){
+  if(g.status==='won'||g.status==='trapped')return 'none';
+  if(g.flags.has(idx))return 'none';
+  if(g.revealed.has(idx))return chordCell(g,idx);
+  pushHistory(g);
+  ensureMines(g,idx);
+  g.status='playing';
+  if(g.mines.has(idx)){
+    g.revealed.add(idx);g.trapCell=idx;g.status='trapped';
+    return 'trap';
+  }
+  floodReveal(g.w,g.h,g.nums,g.revealed,idx);
+  return checkWin(g)?'win':'reveal';
+}
+function chordCell(g,idx){
+  if(!g.mines||!g.revealed.has(idx)||g.nums[idx]<=0)return 'none';
+  const ns=neighborsOf(g.w,g.h,idx);
+  const flagCount=ns.filter(n=>g.flags.has(n)).length;
+  if(flagCount!==g.nums[idx])return 'none';
+  const targets=ns.filter(n=>!g.revealed.has(n)&&!g.flags.has(n));
+  if(!targets.length)return 'none';
+  pushHistory(g);
+  for(const t of targets){
+    if(g.mines.has(t)){
+      g.revealed.add(t);g.trapCell=t;g.status='trapped';
+      return 'trap';
+    }
+  }
+  targets.forEach(t=>floodReveal(g.w,g.h,g.nums,g.revealed,t));
+  return checkWin(g)?'win':'reveal';
+}
+function toggleFlag(g,idx){
+  if(g.status==='won'||g.status==='trapped'||g.revealed.has(idx))return false;
+  pushHistory(g);
+  if(g.flags.has(idx))g.flags.delete(idx);else g.flags.add(idx);
+  if(g.status==='ready')g.status='playing';
+  return true;
+}
+/* Revive after hitting a trap: the trap is marked with a flag and
+   play continues. Undo can still take the player back. */
+function reviveGame(g){
+  if(g.status!=='trapped'||g.trapCell<0)return false;
+  pushHistory(g);
+  g.revealed.delete(g.trapCell);
+  g.flags.add(g.trapCell);
+  g.trapCell=-1;g.status='playing';g.revives++;
+  return true;
+}
+/* One logic deduction for the hint button: a provably safe cell,
+   or a provable trap to flag. Uses only visible information. */
+function findHint(g){
+  if(!g.mines||g.status!=='playing')return null;
+  const solved=logicSolve(g.w,g.h,g.nums,g.revealed,[...g.flags]);
+  for(const c of solved.revealed)if(!g.revealed.has(c))return {idx:c,kind:'safe'};
+  for(const m of solved.knownMines)if(!g.flags.has(m))return {idx:m,kind:'trap'};
+  return null;
+}
+function starRating(g){
+  if(g.revives===0&&g.undos<=2)return 3;
+  if(g.revives<=1)return 2;
+  return 1;
+}
+function gemReward(g){
+  return 20+g.level*2+g.mineCount+(g.daily?50:0);
+}
+
+/* ================= CrazyGames SDK (isolated, swappable) ================= */
+const CG={
+  sdk:null,ready:false,playing:false,
+  init(){
+    try{
+      if(typeof window!=='undefined'&&window.CrazyGames&&window.CrazyGames.SDK){
+        this.sdk=window.CrazyGames.SDK;
+        const p=this.sdk.init();
+        if(p&&p.then)p.then(()=>{this.ready=this.sdk.environment!=='disabled';this.loadingStop();}).catch(()=>{});
+        else{this.ready=true;this.loadingStop();}
+      }
+    }catch(e){}
+  },
+  loadingStop(){try{if(this.ready)this.sdk.game.loadingStop();}catch(e){}},
+  gameplayStart(){if(this.playing)return;this.playing=true;try{if(this.ready)this.sdk.game.gameplayStart();}catch(e){}},
+  gameplayStop(){if(!this.playing)return;this.playing=false;try{if(this.ready)this.sdk.game.gameplayStop();}catch(e){}},
+  midgame(done){
+    let called=false;const fin=()=>{if(!called){called=true;AudioSys.duck(false);done&&done();}};
+    try{
+      if(this.ready&&this.sdk.ad){
+        AudioSys.duck(true);
+        const r=this.sdk.ad.requestAd('midgame',{adStarted:()=>{},adFinished:fin,adError:fin});
+        if(r&&r.catch)r.catch(fin);
+        setTimeout(fin,20000);
+      }else fin();
+    }catch(e){fin();}
+  },
+  rewarded(done){
+    let called=false;
+    const fin=g=>{if(!called){called=true;AudioSys.duck(false);done&&done(g);}};
+    try{
+      if(this.ready&&this.sdk.ad){
+        AudioSys.duck(true);
+        const r=this.sdk.ad.requestAd('rewarded',{adStarted:()=>{},adFinished:()=>fin(true),adError:()=>fin(false)});
+        if(r&&r.catch)r.catch(()=>fin(false));
+        setTimeout(()=>fin(false),30000);
+      }else fin(true); /* no SDK: grant locally, never a dead button */
+    }catch(e){fin(true);}
+  },
+  saveData(json){try{if(this.ready&&this.sdk.data)this.sdk.data.setItem('crystalMinesSaveV1',json);}catch(e){}},
+  loadData(){try{if(this.ready&&this.sdk.data)return this.sdk.data.getItem('crystalMinesSaveV1');}catch(e){}return null;}
+};
+
+/* ================= Save ================= */
+const SAVE_KEY='crystalMinesSaveV1';
+let save={level:1,gems:0,stars:{},cave:[],streak:0,lastDaily:'',dailyDone:'',music:true,sound:true,wins:0};
+function loadSave(){
+  try{const s=localStorage.getItem(SAVE_KEY);if(s)save=Object.assign(save,JSON.parse(s));}catch(e){}
+  try{const s=CG.loadData();if(s){const p=JSON.parse(s);if((p.level||0)>save.level||(p.gems||0)>save.gems)save=Object.assign(save,p);}}catch(e){}
+}
+function persist(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}
+  CG.saveData(JSON.stringify(save));
+}
+
+/* ================= Cave decoration meta ================= */
+const CAVE_ITEMS=[
+  {id:'glowshrooms',name:'Glow Shrooms',ico:'🍄',cost:40},
+  {id:'amethyst',name:'Amethyst Cluster',ico:'🔮',cost:80},
+  {id:'tealspires',name:'Teal Spires',ico:'💠',cost:130},
+  {id:'lanterns',name:'Crystal Lanterns',ico:'🏮',cost:200},
+  {id:'waterfall',name:'Glow Waterfall',ico:'💧',cost:300},
+  {id:'geode',name:'Giant Geode',ico:'🪨',cost:450},
+  {id:'bridge',name:'Crystal Bridge',ico:'🌉',cost:650},
+  {id:'shrine',name:'Gem Shrine',ico:'⛩️',cost:900},
+  {id:'dragon',name:'Crystal Dragon',ico:'🐉',cost:1250},
+  {id:'throne',name:'Amethyst Throne',ico:'👑',cost:1700},
+  {id:'heart',name:'Heart of the Cave',ico:'💜',cost:2300},
+  {id:'palace',name:'Crystal Palace',ico:'🏰',cost:3200}
+];
+
+/* ================= Audio: ambient crystal music + SFX ================= */
+const AudioSys={
+  ctx:null,master:null,musicGain:null,musicTimer:null,chordIdx:0,ducked:false,
+  ensure(){
+    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return;}
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain();this.master.gain.value=save.sound?0.5:0;
+      this.master.connect(this.ctx.destination);
+      this.musicGain=this.ctx.createGain();this.musicGain.gain.value=0;
+      const lp=this.ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
+      this.musicGain.connect(lp);lp.connect(this.master);
+      if(save.music)this.startMusic();
+    }catch(e){}
+  },
+  tone(freq,dur,type,vol,when,slideTo,dest){
+    if(!this.ctx)return;
+    const t=this.ctx.currentTime+(when||0);
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,t);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol||0.15,t+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(dest||this.master);
+    o.start(t);o.stop(t+dur+0.05);
+  },
+  startMusic(){
+    if(!this.ctx||this.musicTimer)return;
+    const chords=[ /* Am9 – Fmaj7 – Cmaj7 – G6, slow crystal pad */
+      [220,261.6,329.6,493.9],[174.6,220,261.6,329.6],
+      [261.6,329.6,392,493.9],[196,246.9,293.7,329.6]
+    ];
+    const bells=[880,1046.5,1318.5,1568,1760,2093];
+    const playChord=()=>{
+      if(!this.ctx)return;
+      const chord=chords[this.chordIdx%chords.length];this.chordIdx++;
+      const target=(save.music&&!this.ducked&&!document.hidden)?0.16:0;
+      this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.musicGain.gain.linearRampToValueAtTime(target,this.ctx.currentTime+1.2);
+      chord.forEach(f=>{
+        this.tone(f,4.4,'triangle',0.05,0,null,this.musicGain);
+        this.tone(f*2.001,4.4,'sine',0.016,0,null,this.musicGain);
+      });
+      const n=2+((Math.random()*2)|0);
+      for(let i=0;i<n;i++){
+        const f=bells[(Math.random()*bells.length)|0];
+        this.tone(f,1.6,'sine',0.035,0.4+Math.random()*3.2,null,this.musicGain);
+      }
+    };
+    playChord();
+    this.musicTimer=setInterval(playChord,4000);
+  },
+  duck(on){
+    this.ducked=on;
+    if(this.ctx&&this.musicGain)
+      this.musicGain.gain.linearRampToValueAtTime(on?0:(save.music?0.16:0),this.ctx.currentTime+0.3);
+  },
+  setMusic(on){
+    save.music=on;persist();
+    if(on){this.ensure();this.startMusic();this.duck(false);}
+    else if(this.musicGain)this.musicGain.gain.linearRampToValueAtTime(0,this.ctx.currentTime+0.4);
+  },
+  setSound(on){
+    save.sound=on;persist();
+    if(this.master)this.master.gain.value=on?0.5:0;
+  },
+  reveal(combo){this.tone(620+Math.min(combo,12)*45,0.16,'sine',0.10);this.tone(1240+Math.min(combo,12)*90,0.22,'sine',0.045,0.02);},
+  flag(){this.tone(880,0.12,'triangle',0.10);this.tone(1318,0.18,'sine',0.06,0.05);},
+  unflag(){this.tone(660,0.12,'triangle',0.08);},
+  trap(){this.tone(196,0.7,'sawtooth',0.14,0,65);this.tone(98,0.9,'triangle',0.16,0.03,49);},
+  revive(){[523,659,784,1046].forEach((f,i)=>this.tone(f,0.35,'sine',0.10,i*0.09));},
+  win(){[659,784,988,1318,1568,2093].forEach((f,i)=>this.tone(f,0.5,'sine',0.11,i*0.11));},
+  buy(){[784,1046,1318].forEach((f,i)=>this.tone(f,0.3,'triangle',0.10,i*0.07));},
+  click(){this.tone(740,0.07,'triangle',0.06);}
+};
+
+/* ================= UI / rendering ================= */
+let game=null,flagMode=false,hintCell=-1,hintKind='',hintUntil=0;
+let hoverCell=-1,shakeUntil=0,particles=[],floaters=[],overlayOpen=false;
+let canvas=null,ctx=null,stageW=0,stageH=0,geom=null,toastTimer=null;
+const $=id=>document.getElementById(id);
+const NUM_COLORS=['','#4dd8ff','#3fe0a0','#ffd75e','#ff9d5c','#ff6ec7','#b18cff','#f2eaff','#9ff5e4'];
+
+function todayStr(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(msg){
+  const t=$('toast');if(!t)return;
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+function updateHUD(){
+  if(!game)return;
+  $('levelText').textContent=game.daily?'Daily Cave':'Level '+game.level;
+  $('gemText').textContent=save.gems;
+  $('trapText').textContent=Math.max(0,game.mineCount-game.flags.size);
+  $('hintCount').textContent=game.hints+' left';
+  $('hintBtn').disabled=game.hints<=0||game.status!=='playing';
+  $('undoBtn').disabled=!game.history.length;
+  $('flagBtn').classList.toggle('active',flagMode);
+  $('musicBtn').classList.toggle('off',!save.music);
+  $('soundBtn').classList.toggle('off',!save.sound);
+}
+function showOverlay(html){
+  const o=$('overlay');o.innerHTML=html;o.classList.add('show');overlayOpen=true;
+}
+function hideOverlay(){
+  const o=$('overlay');o.classList.remove('show');o.innerHTML='';overlayOpen=false;
+}
+function bind(id,fn){const el=$(id);if(el)el.addEventListener('click',()=>{AudioSys.ensure();AudioSys.click();fn();});}
+
+function startGame(level,daily){
+  const seed=daily?hashSeed('crystal-daily-'+todayStr()):hashSeed('crystal-level-'+level);
+  game=createGame({level:level,daily:daily,seed:seed});
+  flagMode=false;hintCell=-1;particles=[];floaters=[];
+  hideOverlay();updateHUD();
+  CG.gameplayStart();
+  toast(daily?'Daily Cave — same board for everyone!':'Tap a crystal to start sweeping');
+}
+function awardWin(){
+  if(game.awarded)return 0;
+  game.awarded=true;
+  let reward=gemReward(game);
+  const stars=starRating(game);
+  if(game.daily){
+    const today=todayStr();
+    if(save.dailyDone===today){reward-=50;}
+    else{
+      const y=new Date();y.setDate(y.getDate()-1);
+      save.streak=(save.lastDaily===todayStr(y))?save.streak+1:1;
+      save.lastDaily=today;save.dailyDone=today;
+    }
+  }else{
+    if(!save.stars[game.level]||stars>save.stars[game.level])save.stars[game.level]=stars;
+    if(game.level>=save.level)save.level=game.level+1;
+  }
+  save.gems+=reward;save.wins++;
+  persist();
+  return reward;
+}
+function onWin(){
+  const reward=awardWin();
+  const stars=starRating(game);
+  AudioSys.win();CG.gameplayStop();
+  burst(stageW/2,stageH/3,90);
+  floaters.push({x:stageW/2,y:stageH/3,text:'+'+reward+' 💎',t:performance.now()});
+  updateHUD();
+  setTimeout(()=>{
+    if(!game||game.status!=='won')return;
+    showOverlay(
+      '<div class="panel"><h2>✨ Cave Cleared! ✨</h2>'+
+      '<div class="stars">'+'★'.repeat(stars)+'<span class="dim">'+'★'.repeat(3-stars)+'</span></div>'+
+      '<p>'+(game.daily?'Daily Cave complete! Streak: <b>'+save.streak+' day'+(save.streak===1?'':'s')+'</b> 🔥':'Level '+game.level+' swept clean.')+
+      '<br>You found <b style="color:#9ff5e4">'+reward+' gems</b> 💎</p>'+
+      (game.daily
+        ?'<button class="bigBtn" id="ovNext">▶ Play Level '+save.level+'</button>'
+        :'<button class="bigBtn" id="ovNext">▶ Next Level '+(game.level+1)+'</button>')+
+      '<button class="midBtn" id="ovCave">💎 My Crystal Cave</button>'+
+      '<button class="ghostBtn" id="ovMenu">Menu</button></div>');
+    bind('ovNext',()=>{
+      const next=game.daily?save.level:game.level+1;
+      CG.midgame(()=>startGame(next,false));
+    });
+    bind('ovCave',showCave);
+    bind('ovMenu',showTitle);
+  },750);
+}
+function onTrap(){
+  AudioSys.trap();shakeUntil=performance.now()+450;CG.gameplayStop();
+  updateHUD();
+  setTimeout(()=>{
+    if(!game||game.status!=='trapped')return;
+    showOverlay(
+      '<div class="panel"><h2>💥 Trap Crystal!</h2>'+
+      '<p>You cracked a trap crystal. The cave is forgiving —<br>revive and keep sweeping, or undo the move.</p>'+
+      '<button class="bigBtn" id="ovRevive">▶ Revive (free ad)</button>'+
+      '<button class="midBtn" id="ovUndo">↩ Undo Move (free)</button>'+
+      '<button class="ghostBtn" id="ovRestart">⟳ Restart Level</button>'+
+      '<button class="ghostBtn" id="ovMenu">Menu</button></div>');
+    bind('ovRevive',()=>{
+      CG.rewarded(ok=>{
+        if(ok&&reviveGame(game)){
+          hideOverlay();AudioSys.revive();CG.gameplayStart();updateHUD();
+          toast('Revived! The trap is flagged ⚑');
+        }else toast('Ad not available — try Undo');
+      });
+    });
+    bind('ovUndo',()=>{doUndo();});
+    bind('ovRestart',()=>startGame(game.level,game.daily));
+    bind('ovMenu',showTitle);
+  },650);
+}
+function doUndo(){
+  if(!game||!undoGame(game))return;
+  hideOverlay();hintCell=-1;
+  if(game.status==='playing'||game.status==='ready')CG.gameplayStart();
+  updateHUD();
+}
+function actionCell(idx,forceFlag){
+  if(!game||overlayOpen||idx<0)return;
+  AudioSys.ensure();
+  if(forceFlag||flagMode){
+    const was=game.flags.has(idx);
+    if(toggleFlag(game,idx)){was?AudioSys.unflag():AudioSys.flag();updateHUD();}
+    return;
+  }
+  const before=new Set(game.revealed);
+  const ev=revealCell(game,idx);
+  if(ev==='none')return;
+  let combo=0;
+  game.revealed.forEach(c=>{
+    if(!before.has(c)&&c!==game.trapCell){combo++;if(combo<=70)spawnSparkle(c);}
+  });
+  hintCell=-1;
+  if(ev==='trap')onTrap();
+  else if(ev==='win'){AudioSys.reveal(combo);onWin();}
+  else AudioSys.reveal(combo);
+  updateHUD();
+}
+function useHint(){
+  if(!game||game.hints<=0||overlayOpen)return;
+  AudioSys.ensure();
+  if(game.status==='ready'){toast('Tap any crystal first — the first tap is always safe');return;}
+  const hint=findHint(game);
+  if(!hint){toast('No logic move found — check your flags ⚑');return;}
+  game.hints--;game.hintsUsed++;
+  hintCell=hint.idx;hintKind=hint.kind;hintUntil=performance.now()+3000;
+  toast(hint.kind==='safe'?'✨ The glowing crystal is safe':'⚑ The glowing crystal hides a trap');
+  updateHUD();
+}
+
+/* ---------- overlays ---------- */
+function showTitle(){
+  CG.gameplayStop();
+  const owned=CAVE_ITEMS.filter(i=>save.cave.includes(i.id));
+  showOverlay(
+    '<div class="panel"><h1>CRYSTAL<br>MINES</h1><div class="sub">◆ TREASURE SWEEP ◆</div>'+
+    '<p>Sweep the glowing cave, flag the trap crystals,<br>and haul out the gems. <b style="color:#9ff5e4">No guessing —<br>every board is solvable by logic alone.</b></p>'+
+    (owned.length?'<p style="font-size:24px;margin:2px 0">'+owned.map(i=>i.ico).join(' ')+'</p>':'')+
+    '<button class="bigBtn" id="ovPlay">▶ Play Level '+save.level+'</button>'+
+    '<button class="midBtn" id="ovDaily">📅 Daily Cave'+(save.streak?' · 🔥 '+save.streak:'')+(save.dailyDone===todayStr()?' ✓':'')+'</button>'+
+    '<button class="midBtn" id="ovCave">💎 My Crystal Cave ('+save.gems+' gems)</button>'+
+    '<button class="ghostBtn" id="ovHow">How to Play</button></div>');
+  bind('ovPlay',()=>startGame(save.level,false));
+  bind('ovDaily',()=>startGame(save.level,true));
+  bind('ovCave',showCave);
+  bind('ovHow',showHelp);
+  updateHUD();
+}
+function showHelp(){
+  showOverlay(
+    '<div class="panel"><h2>How to Play</h2><div class="how">'+
+    '<p>◆ <b>Tap</b> a crystal to sweep it. The number tells how many <b>trap crystals</b> touch it.</p>'+
+    '<p>⚑ <b>Flag</b> suspected traps: long-press, right-click, or use Flag mode.</p>'+
+    '<p>✦ Tap a <b>number</b> whose flags are all placed to sweep its remaining neighbors at once.</p>'+
+    '<p>✨ <b>Hints</b> reveal a move that logic guarantees. <b>Undo</b> and <b>Restart</b> are always free.</p>'+
+    '<p>💥 Hit a trap? <b>Revive</b> with a short ad and keep going.</p>'+
+    '<p>💎 Earn gems to decorate your cave. First tap is always safe, and every board can be cleared <b>without guessing</b>.</p>'+
+    '</div><button class="bigBtn" id="ovBack">Got it!</button></div>');
+  bind('ovBack',showTitle);
+}
+function showCave(){
+  CG.gameplayStop();
+  const items=CAVE_ITEMS.map(i=>{
+    const owned=save.cave.includes(i.id);
+    return '<div class="shopItem'+(owned?' owned':'')+'"><span class="ico">'+i.ico+'</span>'+i.name+
+      (owned?'<br>✓ In your cave':'<br><button data-buy="'+i.id+'" '+(save.gems<i.cost?'disabled':'')+'>💎 '+i.cost+'</button>')+
+      '</div>';
+  }).join('');
+  showOverlay(
+    '<div class="panel"><h2>💎 My Crystal Cave</h2>'+
+    '<p>You have <b style="color:#9ff5e4">'+save.gems+' gems</b> · '+save.cave.length+'/'+CAVE_ITEMS.length+' decorations</p>'+
+    '<div class="shopGrid">'+items+'</div>'+
+    '<button class="bigBtn" id="ovPlay2">▶ Play Level '+save.level+'</button>'+
+    '<button class="ghostBtn" id="ovMenu2">Menu</button></div>');
+  document.querySelectorAll('[data-buy]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const item=CAVE_ITEMS.find(i=>i.id===btn.getAttribute('data-buy'));
+      if(item&&save.gems>=item.cost&&!save.cave.includes(item.id)){
+        save.gems-=item.cost;save.cave.push(item.id);persist();
+        AudioSys.ensure();AudioSys.buy();showCave();updateHUD();
+        toast(item.ico+' '+item.name+' added to your cave!');
+      }
+    });
+  });
+  bind('ovPlay2',()=>startGame(save.level,false));
+  bind('ovMenu2',showTitle);
+  updateHUD();
+}
+function showPause(){
+  if(!game||overlayOpen)return;
+  CG.gameplayStop();
+  showOverlay(
+    '<div class="panel"><h2>❚❚ Paused</h2>'+
+    '<p>'+(game.daily?'Daily Cave':'Level '+game.level)+' · '+game.mineCount+' traps · no timer, take your time.</p>'+
+    '<button class="bigBtn" id="ovResume">▶ Resume</button>'+
+    '<button class="midBtn" id="ovRestart2">⟳ Restart (free)</button>'+
+    '<button class="ghostBtn" id="ovMenu3">Menu</button></div>');
+  bind('ovResume',()=>{hideOverlay();CG.gameplayStart();});
+  bind('ovRestart2',()=>startGame(game.level,game.daily));
+  bind('ovMenu3',showTitle);
+}
+
+/* ---------- canvas rendering ---------- */
+function resize(){
+  const stage=$('stage');if(!stage||!canvas)return;
+  const r=stage.getBoundingClientRect();
+  stageW=Math.max(280,r.width);stageH=Math.max(280,r.height);
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(stageW*dpr);canvas.height=Math.round(stageH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function boardGeom(){
+  const pad=10;
+  const cell=Math.floor(Math.min((stageW-pad*2)/game.w,(stageH-pad*2)/game.h));
+  const bw=cell*game.w,bh=cell*game.h;
+  return {cell,bw,bh,ox:(stageW-bw)/2,oy:(stageH-bh)/2};
+}
+function cellCenter(idx){
+  const g=geom||boardGeom();
+  return {x:g.ox+(idx%game.w)*g.cell+g.cell/2,y:g.oy+((idx/game.w)|0)*g.cell+g.cell/2};
+}
+function spawnSparkle(idx){
+  const c=cellCenter(idx);
+  for(let i=0;i<3;i++)particles.push({
+    x:c.x,y:c.y,vx:(Math.random()-0.5)*1.6,vy:-Math.random()*1.8-0.4,
+    life:1,decay:0.02+Math.random()*0.02,
+    color:['#5ff2d8','#c9a6ff','#ffd75e','#ff9de2'][(Math.random()*4)|0],
+    size:2+Math.random()*3
+  });
+}
+function burst(x,y,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=1+Math.random()*3.4;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.2,life:1,
+      decay:0.008+Math.random()*0.012,
+      color:['#5ff2d8','#c9a6ff','#ffd75e','#ff6ec7','#ffffff'][(Math.random()*5)|0],
+      size:2+Math.random()*4});
+  }
+}
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function drawCrystal(x,y,s,color,alpha){
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.shadowColor=color;ctx.shadowBlur=s*0.55;
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(x,y-s);ctx.lineTo(x+s*0.42,y-s*0.25);ctx.lineTo(x+s*0.3,y+s*0.75);
+  ctx.lineTo(x-s*0.3,y+s*0.75);ctx.lineTo(x-s*0.42,y-s*0.25);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,.55)';
+  ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x+s*0.2,y-s*0.2);ctx.lineTo(x,y+s*0.5);ctx.lineTo(x-s*0.16,y-s*0.2);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+function drawBackground(now){
+  const grad=ctx.createLinearGradient(0,0,0,stageH);
+  grad.addColorStop(0,'#2c1552');grad.addColorStop(0.55,'#1c0d3d');grad.addColorStop(1,'#100726');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,stageW,stageH);
+  const rng=mulberry32(4242);
+  /* stalactites */
+  ctx.fillStyle='rgba(52,30,96,.9)';
+  for(let i=0;i<16;i++){
+    const x=rng()*stageW,w=18+rng()*46,h=26+rng()*80;
+    ctx.beginPath();ctx.moveTo(x-w/2,0);ctx.lineTo(x+w/2,0);ctx.lineTo(x,h);ctx.closePath();ctx.fill();
+  }
+  /* ambient side crystals; more appear as the cave is decorated */
+  const palette=['#7b3fd4','#14b8a2','#ff6ec7','#4dd8ff','#b18cff'];
+  const count=10+save.cave.length*3;
+  for(let i=0;i<count;i++){
+    const side=i%2?1:-1;
+    const x=side<0?rng()*stageW*0.14:stageW-rng()*stageW*0.14;
+    const y=stageH*0.25+rng()*stageH*0.75;
+    const s=9+rng()*22;
+    const pulse=0.5+0.3*Math.sin(now/900+i*1.7);
+    drawCrystal(x,y,s,palette[i%palette.length],pulse);
+  }
+  /* floor glow */
+  const fg=ctx.createRadialGradient(stageW/2,stageH,10,stageW/2,stageH,stageW*0.7);
+  fg.addColorStop(0,'rgba(20,184,162,.20)');fg.addColorStop(1,'rgba(20,184,162,0)');
+  ctx.fillStyle=fg;ctx.fillRect(0,0,stageW,stageH);
+}
+function drawBoard(now){
+  geom=boardGeom();
+  const {cell,bw,bh,ox,oy}=geom;
+  let sx=0;
+  if(now<shakeUntil)sx=Math.sin(now/28)*5*((shakeUntil-now)/450);
+  ctx.save();ctx.translate(sx,0);
+  /* panel */
+  ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=24;ctx.shadowOffsetY=8;
+  rr(ox-7,oy-7,bw+14,bh+14,16);
+  const pg=ctx.createLinearGradient(0,oy,0,oy+bh);
+  pg.addColorStop(0,'#3a2068');pg.addColorStop(1,'#241144');
+  ctx.fillStyle=pg;ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.strokeStyle='rgba(190,150,255,.5)';ctx.lineWidth=1.5;ctx.stroke();
+  const gap=Math.max(2,cell*0.07),rad=Math.min(9,cell*0.22);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let idx=0;idx<game.w*game.h;idx++){
+    const cx=ox+(idx%game.w)*cell,cy=oy+((idx/game.w)|0)*cell;
+    const x=cx+gap/2,y=cy+gap/2,s=cell-gap;
+    const revealed=game.revealed.has(idx),flagged=game.flags.has(idx);
+    const isTrap=game.mines&&game.mines.has(idx);
+    if(revealed&&isTrap){
+      rr(x,y,s,s,rad);ctx.fillStyle='#5c1030';ctx.fill();
+      drawCrystal(cx+cell/2,cy+cell/2,cell*0.34,'#ff2e88',1);
+    }else if(revealed){
+      rr(x,y,s,s,rad);
+      ctx.fillStyle=((idx%game.w)+((idx/game.w)|0))%2?'#1d1238':'#211543';ctx.fill();
+      const n=game.nums?game.nums[idx]:0;
+      if(n>0){
+        ctx.font='900 '+Math.round(cell*0.52)+'px "Trebuchet MS",sans-serif';
+        ctx.shadowColor=NUM_COLORS[n];ctx.shadowBlur=cell*0.22;
+        ctx.fillStyle=NUM_COLORS[n];
+        ctx.fillText(String(n),cx+cell/2,cy+cell/2+1);
+        ctx.shadowBlur=0;
+      }else{
+        ctx.fillStyle='rgba(95,242,216,.16)';
+        ctx.beginPath();ctx.arc(cx+cell/2,cy+cell/2,Math.max(1.6,cell*0.05),0,7);ctx.fill();
+      }
+    }else{
+      rr(x,y,s,s,rad);
+      const cg=ctx.createLinearGradient(x,y,x+s,y+s);
+      if(idx===hoverCell&&!overlayOpen){cg.addColorStop(0,'#9a63e8');cg.addColorStop(1,'#6d34c4');}
+      else{cg.addColorStop(0,'#7b4bc4');cg.addColorStop(0.55,'#5b32a0');cg.addColorStop(1,'#47257f');}
+      ctx.fillStyle=cg;ctx.fill();
+      ctx.strokeStyle='rgba(220,190,255,.35)';ctx.lineWidth=1;ctx.stroke();
+      /* facet sparkle */
+      ctx.fillStyle='rgba(255,255,255,.10)';
+      ctx.beginPath();
+      ctx.moveTo(x+s*0.22,y+s*0.78);ctx.lineTo(x+s*0.5,y+s*0.2);ctx.lineTo(x+s*0.78,y+s*0.78);
+      ctx.lineTo(x+s*0.5,y+s*0.62);ctx.closePath();ctx.fill();
+      if(game.status==='won'&&isTrap)drawCrystal(cx+cell/2,cy+cell/2,cell*0.26,'#ff6ec7',0.85);
+      else if(flagged){
+        drawCrystal(cx+cell/2,cy+cell/2,cell*0.3,'#17e0c8',1);
+        ctx.fillStyle='#06231f';ctx.font='900 '+Math.round(cell*0.34)+'px sans-serif';
+        ctx.fillText('⚑',cx+cell/2,cy+cell/2+1);
+      }
+    }
+    if(idx===hintCell&&now<hintUntil){
+      const pulse=0.6+0.4*Math.sin(now/140);
+      rr(x-2,y-2,s+4,s+4,rad+2);
+      ctx.strokeStyle=hintKind==='safe'?'rgba(95,242,216,'+pulse+')':'rgba(255,110,199,'+pulse+')';
+      ctx.lineWidth=3;ctx.shadowColor=hintKind==='safe'?'#5ff2d8':'#ff6ec7';ctx.shadowBlur=14;
+      ctx.stroke();ctx.shadowBlur=0;
+    }
+  }
+  ctx.restore();
+}
+function draw(now){
+  if(!ctx||!game)return;
+  drawBackground(now);
+  drawBoard(now);
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.045;p.life-=p.decay;
+    ctx.save();ctx.globalAlpha=Math.max(0,p.life);
+    ctx.shadowColor=p.color;ctx.shadowBlur=10;ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.life,0,7);ctx.fill();ctx.restore();
+  });
+  floaters=floaters.filter(f=>now-f.t<1900);
+  floaters.forEach(f=>{
+    const k=(now-f.t)/1900;
+    ctx.save();ctx.globalAlpha=1-k;
+    ctx.font='900 30px "Trebuchet MS",sans-serif';ctx.textAlign='center';
+    ctx.shadowColor='#5ff2d8';ctx.shadowBlur=16;ctx.fillStyle='#d9fff7';
+    ctx.fillText(f.text,f.x,f.y-k*70);ctx.restore();
+  });
+}
+function loop(now){
+  if(!document.hidden)draw(now||performance.now());
+  requestAnimationFrame(loop);
+}
+
+/* ---------- input ---------- */
+function cellFromEvent(e){
+  if(!geom)geom=boardGeom();
+  const r=canvas.getBoundingClientRect();
+  const x=e.clientX-r.left,y=e.clientY-r.top;
+  const cx=Math.floor((x-geom.ox)/geom.cell),cy=Math.floor((y-geom.oy)/geom.cell);
+  if(cx<0||cy<0||cx>=game.w||cy>=game.h)return -1;
+  return cy*game.w+cx;
+}
+function initUI(){
+  canvas=$('gameCanvas');ctx=canvas.getContext('2d');
+  loadSave();
+  game=createGame({level:save.level,daily:false,seed:hashSeed('crystal-level-'+save.level)});
+  resize();updateHUD();showTitle();
+  CG.init();
+  window.addEventListener('resize',resize);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)AudioSys.duck(true);
+    else if(!CG.playing||true)AudioSys.duck(false);
+  });
+  let downCell=-1,downTime=0,longTimer=null,longFired=false;
+  canvas.addEventListener('pointerdown',e=>{
+    AudioSys.ensure();
+    downCell=cellFromEvent(e);downTime=performance.now();longFired=false;
+    if(downCell>=0&&e.pointerType!=='mouse'){
+      longTimer=setTimeout(()=>{
+        longFired=true;
+        if(navigator.vibrate)navigator.vibrate(18);
+        actionCell(downCell,true);
+      },450);
+    }
+  });
+  canvas.addEventListener('pointerup',e=>{
+    clearTimeout(longTimer);
+    if(longFired)return;
+    const idx=cellFromEvent(e);
+    if(idx>=0&&idx===downCell)actionCell(idx,e.button===2);
+    downCell=-1;
+  });
+  canvas.addEventListener('pointercancel',()=>clearTimeout(longTimer));
+  canvas.addEventListener('pointermove',e=>{hoverCell=cellFromEvent(e);});
+  canvas.addEventListener('pointerleave',()=>{hoverCell=-1;});
+  canvas.addEventListener('contextmenu',e=>{
+    e.preventDefault();
+    const idx=cellFromEvent(e);
+    if(idx>=0)actionCell(idx,true);
+  });
+  $('flagBtn').addEventListener('click',()=>{AudioSys.ensure();flagMode=!flagMode;updateHUD();toast(flagMode?'⚑ Flag mode: tap crystals to flag traps':'◆ Sweep mode');});
+  $('undoBtn').addEventListener('click',()=>{AudioSys.ensure();doUndo();});
+  $('hintBtn').addEventListener('click',useHint);
+  $('restartBtn').addEventListener('click',()=>{AudioSys.ensure();if(game)startGame(game.level,game.daily);});
+  $('menuBtn').addEventListener('click',()=>{AudioSys.ensure();showTitle();});
+  $('pauseBtn').addEventListener('click',()=>{AudioSys.ensure();showPause();});
+  $('musicBtn').addEventListener('click',()=>{AudioSys.ensure();AudioSys.setMusic(!save.music);updateHUD();});
+  $('soundBtn').addEventListener('click',()=>{AudioSys.ensure();AudioSys.setSound(!save.sound);updateHUD();});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){if(overlayOpen&&game&&(game.status==='playing'||game.status==='ready')){hideOverlay();CG.gameplayStart();}else showPause();}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();}
+    if(e.key.toLowerCase()==='f'){flagMode=!flagMode;updateHUD();}
+  });
+  requestAnimationFrame(loop);
+}
+if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('gameCanvas')){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initUI);
+  else initUI();
+}
+/* test hooks (no effect in normal play) */
+if(typeof globalThis!=='undefined'){
+  globalThis.CM_TEST={
+    hashSeed,mulberry32,levelConfig,dailyConfig,neighborsOf,computeNumbers,
+    floodReveal,logicSolve,generateBoard,createGame,revealCell,chordCell,
+    toggleFlag,reviveGame,undoGame,findHint,starRating,gemReward,
+    getGame:()=>game,startGame,actionCell
+  };
+}
+</script>
+</body>
+</html>

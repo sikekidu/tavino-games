@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pearl Match: Candy Reef</title>
+<!-- CrazyGames SDK v3 (only external reference; game runs fully without it) -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{font-family:"Baloo 2","Comic Sans MS","Segoe UI Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:linear-gradient(180deg,#ffe3f1 0%,#ffd6ec 30%,#c9f2e4 70%,#b8e6ff 100%);color:#5b2a5e;user-select:none;-webkit-user-select:none;touch-action:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:6px 8px 8px}
+/* ---------- HUD: exactly one row, fits 360px portrait ---------- */
+#hud{width:100%;max-width:560px;display:flex;align-items:center;gap:5px;flex:0 0 auto;padding:2px 2px 6px}
+.pill{background:rgba(255,255,255,.82);border:2px solid rgba(255,255,255,.95);border-radius:999px;
+ box-shadow:0 2px 8px rgba(190,90,160,.25);padding:4px 9px;font-weight:800;font-size:14px;line-height:1.15;
+ display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0}
+#goalPill{flex:1 1 auto;overflow:hidden}
+#goalDot{width:15px;height:15px;border-radius:50%;flex:0 0 auto;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#goalBarWrap{flex:1 1 30px;min-width:18px;height:9px;background:rgba(190,120,190,.25);border-radius:99px;overflow:hidden}
+#goalBar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#ff7eb6,#ffb3d9);transition:width .35s ease}
+.hbtn{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:2px solid #fff;cursor:pointer;
+ background:linear-gradient(180deg,#fff,#ffe3f1);color:#a03d7c;font-size:17px;font-weight:900;line-height:1;
+ box-shadow:0 2px 8px rgba(190,90,160,.3);display:flex;align-items:center;justify-content:center;padding:0}
+.hbtn:active{transform:scale(.93)}
+.hbtn.off{opacity:.45;filter:grayscale(.7)}
+@media (max-width:430px){.pill{font-size:12.5px;padding:4px 7px}.hbtn{width:34px;height:34px;font-size:15px}#hud{gap:4px}#goalBarWrap{display:none}}
+@media (max-width:380px){.pill{font-size:12px;padding:3px 5px}.hbtn{width:30px;height:30px;font-size:14px}#goalDot{width:12px;height:12px}#hud{gap:3px}}
+/* ---------- board ---------- */
+#stage{flex:1 1 auto;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+#cv{display:block;border-radius:22px;box-shadow:0 10px 34px rgba(160,70,150,.35),inset 0 0 0 3px rgba(255,255,255,.6);touch-action:none}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%) scale(.9);background:rgba(255,255,255,.94);
+ color:#a03d7c;font-weight:900;font-size:17px;padding:8px 18px;border-radius:999px;box-shadow:0 4px 16px rgba(160,70,150,.35);
+ opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:40;white-space:nowrap;max-width:94vw}
+#toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+/* ---------- overlays / panels ---------- */
+.ov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;
+ background:rgba(120,50,120,.28);backdrop-filter:blur(3px)}
+.ov.hidden{display:none}
+.panel{background:linear-gradient(180deg,#fff7fc,#ffeef7);border:3px solid #fff;border-radius:26px;
+ box-shadow:0 16px 44px rgba(150,60,140,.4);padding:20px 22px;max-width:460px;width:100%;max-height:92vh;overflow-y:auto;text-align:center}
+.panel h1{margin:2px 0 4px;font-size:40px;line-height:1.05;color:#e14b96;
+ text-shadow:0 2px 0 #fff,0 4px 10px rgba(225,75,150,.35);letter-spacing:.5px}
+.panel h2{margin:2px 0 8px;font-size:29px;color:#e14b96;text-shadow:0 2px 0 #fff}
+.panel p{margin:6px 0;font-size:15.5px;line-height:1.45;color:#6d3a6e}
+.sub{font-size:17px;font-weight:800;color:#2fae8f;margin:0 0 8px}
+.btn{display:block;width:100%;margin:9px 0;padding:13px 16px;border:none;border-radius:999px;cursor:pointer;
+ font-family:inherit;font-size:18px;font-weight:900;color:#fff;letter-spacing:.3px;
+ background:linear-gradient(180deg,#ff8fc0,#f2549e);box-shadow:0 5px 0 #c93a7e,0 8px 18px rgba(220,80,150,.4)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c93a7e}
+.btn.mint{background:linear-gradient(180deg,#5fd8b4,#2bb58c);box-shadow:0 5px 0 #1e8a68,0 8px 18px rgba(60,190,150,.4)}
+.btn.lav{background:linear-gradient(180deg,#b79af5,#8f6fe8);box-shadow:0 5px 0 #6f4fc4,0 8px 18px rgba(150,110,230,.4)}
+.btn.soft{background:linear-gradient(180deg,#ffffff,#ffe3f1);color:#a03d7c;box-shadow:0 5px 0 #e8b8d4}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;gap:9px}.btnrow .btn{flex:1}
+.stars{font-size:44px;letter-spacing:8px;color:#ffc93c;text-shadow:0 2px 0 #fff,0 3px 8px rgba(230,170,0,.5);margin:4px 0}
+.stars .dim{color:#e8d5e8;text-shadow:none}
+#reefStrip{width:100%;height:104px;border-radius:16px;display:block;margin:8px auto 4px;
+ box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+#mapGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.mapCell{border:2px solid #fff;border-radius:14px;padding:8px 2px 6px;cursor:pointer;font-family:inherit;
+ background:linear-gradient(180deg,#ffd9ec,#ffb3d9);color:#8a2a63;font-weight:900;font-size:16px;box-shadow:0 3px 8px rgba(200,100,170,.3)}
+.mapCell small{display:block;font-size:11px;color:#e8a400;letter-spacing:1px}
+.mapCell:disabled{opacity:.42;cursor:default;filter:grayscale(.6)}
+.decoRow{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.75);border:2px solid #fff;
+ border-radius:16px;padding:7px 10px;margin:7px 0;text-align:left}
+.decoRow .nm{flex:1;font-weight:800;font-size:15px}
+.decoRow .pr{font-weight:900;color:#2fae8f;white-space:nowrap}
+.decoRow button{border:none;border-radius:999px;padding:8px 14px;font-family:inherit;font-weight:900;font-size:14px;
+ color:#fff;background:linear-gradient(180deg,#ff8fc0,#f2549e);cursor:pointer;box-shadow:0 3px 0 #c93a7e}
+.decoRow button:disabled{opacity:.45}
+.decoRow .owned{font-weight:900;color:#2bb58c}
+.howto{text-align:left;font-size:15px;line-height:1.55}
+.howto b{color:#e14b96}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="pill" id="goalPill"><span id="goalDot"></span><span id="goalText">Level 1</span>
+      <span id="goalBarWrap"><div id="goalBar"></div></span></div>
+    <div class="pill" id="movesPill" title="Moves left">👆 <span id="movesText">–</span></div>
+    <div class="pill" id="pearlPill" title="Pearls">○ <span id="pearlText">0</span></div>
+    <button class="hbtn" id="pauseBtn" title="Pause" aria-label="Pause">❚❚</button>
+    <button class="hbtn" id="musicBtn" title="Music on/off" aria-label="Music">♫</button>
+    <button class="hbtn" id="sfxBtn" title="Sound on/off" aria-label="Sound">♪</button>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+</div>
+<div id="toast"></div>
+
+<div class="ov" id="titleOv"><div class="panel">
+  <h1>Pearl Match</h1><p class="sub">✿ Candy Reef ✿</p>
+  <canvas id="reefStrip" width="640" height="160"></canvas>
+  <p id="titleInfo">Swap glossy gems, pop matches, earn pearls!</p>
+  <button class="btn" id="playBtn">▶ Play Level 1</button>
+  <button class="btn mint" id="dailyBtn">☀ Daily Level</button>
+  <div class="btnrow">
+    <button class="btn lav" id="mapBtn">★ Levels</button>
+    <button class="btn lav" id="reefBtn">✿ My Reef</button>
+  </div>
+  <button class="btn soft" id="howBtn">How to Play</button>
+</div></div>
+
+<div class="ov hidden" id="howOv"><div class="panel">
+  <h2>How to Play</h2>
+  <div class="howto">
+    <p><b>Swap</b> two neighbouring gems (drag, or tap one then its neighbour) to line up <b>3 or more</b> of a kind. A swap that makes no match bounces back for free.</p>
+    <p><b>Match 4</b> makes a striped gem that blasts a whole row or column. <b>Match 5</b> makes a pearl bomb — swap it with any gem to pop every gem of that colour. <b>L or T shapes</b> make a star gem that blasts 3×3. Specials chain into each other!</p>
+    <p>Each level has a goal: <b>collect</b> a colour, <b>clear the jelly</b> under the gems, or <b>reach a score</b> — before your moves run out.</p>
+    <p>No lives, no timers, no energy. Retry free forever. Stuck with no moves? The board reshuffles itself for free. Win pearls and decorate your candy reef!</p>
+  </div>
+  <button class="btn" id="howClose">Got it!</button>
+</div></div>
+
+<div class="ov hidden" id="pauseOv"><div class="panel">
+  <h2>Paused</h2><p id="pauseInfo"></p>
+  <button class="btn" id="resumeBtn">▶ Resume</button>
+  <button class="btn mint" id="shuffleBtn">⇄ Shuffle Board</button>
+  <button class="btn soft" id="restartBtn">↺ Restart Level</button>
+  <button class="btn soft" id="quitBtn">⌂ Menu</button>
+</div></div>
+
+<div class="ov hidden" id="winOv"><div class="panel">
+  <h2 id="winTitle">Level Complete!</h2>
+  <div class="stars" id="winStars">★★★</div>
+  <p id="winInfo"></p>
+  <button class="btn" id="nextBtn">Next Level ▶</button>
+  <button class="btn soft" id="winMenuBtn">⌂ Menu</button>
+</div></div>
+
+<div class="ov hidden" id="failOv"><div class="panel">
+  <h2>So Close!</h2><p id="failInfo"></p>
+  <button class="btn mint" id="plus5Btn">▶ +5 Moves — Keep Going</button>
+  <button class="btn" id="retryBtn">↺ Retry Free</button>
+  <button class="btn soft" id="failMenuBtn">⌂ Menu</button>
+</div></div>
+
+<div class="ov hidden" id="mapOv"><div class="panel">
+  <h2>Levels</h2><p id="mapInfo"></p>
+  <div id="mapGrid"></div>
+  <button class="btn soft" id="mapClose">Close</button>
+</div></div>
+
+<div class="ov hidden" id="reefOv"><div class="panel">
+  <h2>My Candy Reef</h2><p id="reefInfo"></p>
+  <div id="decoList"></div>
+  <button class="btn soft" id="reefClose">Close</button>
+</div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Pearl Match: Candy Reef — single-file HTML5 match-3.
+   Sections: 1) CrazyGames SDK adapter (isolated)  2) Pure game logic
+   (no DOM, unit-testable)  3) Save  4) Audio  5) UI / rendering / input
+   ===================================================================== */
+
+/* ================= 1) CrazyGames SDK adapter =================
+   The ONLY external reference is the SDK script tag in <head>.
+   Every hook no-ops safely when the SDK is absent/blocked/disabled,
+   so the game plays fully standalone (e.g. opened as a local file).
+   Init is async and never blocks play. */
+var CG = (function () {
+  var sdk = null, ready = false, playing = false, adBusy = false;
+  function env() { try { return sdk && sdk.environment; } catch (e) { return null; } }
+  function usable() { return !!(ready && sdk && env() !== "disabled"); }
+  function call(fn) { try { if (usable()) fn(sdk); } catch (e) { /* never break the game */ } }
+  function init(onReady) {
+    try {
+      sdk = (window.CrazyGames && window.CrazyGames.SDK) || null;
+      if (!sdk || !sdk.init) { if (onReady) onReady(false); return; }
+      var p = sdk.init();
+      var done = function () {
+        ready = true;
+        call(function (s) { s.game.loadingStart(); });
+        call(function (s) { s.game.loadingStop(); });
+        if (onReady) onReady(usable());
+      };
+      if (p && p.then) p.then(done, function () { if (onReady) onReady(false); });
+      else done();
+    } catch (e) { if (onReady) onReady(false); }
+  }
+  function gameplayStart() {
+    if (playing) return; playing = true;
+    call(function (s) { s.game.gameplayStart(); });
+  }
+  function gameplayStop() {
+    if (!playing) return; playing = false;
+    call(function (s) { s.game.gameplayStop(); });
+  }
+  /* kind: "midgame" | "rewarded". onDone(granted:boolean) always fires
+     exactly once — on finish, error, timeout, or no SDK (granted=true
+     locally so reward buttons never feel dead; midgame just continues). */
+  function requestAd(kind, hooks, onDone) {
+    hooks = hooks || {};
+    if (!usable() || adBusy || !sdk.ad || !sdk.ad.requestAd) {
+      onDone(true); return;
+    }
+    adBusy = true;
+    var finished = false;
+    function finish(granted) {
+      if (finished) return; finished = true; adBusy = false;
+      if (hooks.onEnd) hooks.onEnd();
+      onDone(granted);
+    }
+    var timer = setTimeout(function () { finish(kind !== "rewarded"); }, 40000);
+    try {
+      sdk.ad.requestAd(kind, {
+        adStarted: function () { if (hooks.onStart) hooks.onStart(); },
+        adFinished: function () { clearTimeout(timer); finish(true); },
+        adError: function () { clearTimeout(timer); finish(kind !== "rewarded"); }
+      });
+    } catch (e) { clearTimeout(timer); finish(kind !== "rewarded"); }
+  }
+  function dataGet(key) {
+    try { if (usable() && sdk.data && sdk.data.getItem) return sdk.data.getItem(key); }
+    catch (e) { /* ignore */ }
+    return null;
+  }
+  function dataSet(key, val) {
+    call(function (s) { if (s.data && s.data.setItem) s.data.setItem(key, val); });
+  }
+  return { init: init, usable: usable, gameplayStart: gameplayStart,
+           gameplayStop: gameplayStop, requestAd: requestAd,
+           dataGet: dataGet, dataSet: dataSet,
+           isPlaying: function () { return playing; } };
+})();
+</script>
+<script>
+"use strict";
+/* ================= 2) Pure game logic (no DOM) =================
+   Board: 8x8 array board[y][x] = {id, c, s}
+     c: colour 0..5, or -1 for a pearl bomb
+     s: 0 none, 1 row-blast, 2 column-blast, 3 area-blast (3x3), 4 bomb
+   Jelly: jelly[y][x] = 0, 1 or 2 layers under the gem. */
+var PM = (function () {
+  var W = 8, H = 8;
+  var S_NONE = 0, S_ROW = 1, S_COL = 2, S_AREA = 3, S_BOMB = 4;
+  var nextId = 1;
+
+  function mulberry(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashStr(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function gem(c, s) { return { id: nextId++, c: c, s: s || 0 }; }
+  function cloneBoard(b) {
+    return b.map(function (row) { return row.map(function (g) {
+      return g ? { id: g.id, c: g.c, s: g.s } : null; }); });
+  }
+  function cloneJelly(j) { return j.map(function (r) { return r.slice(); }); }
+  function inB(x, y) { return x >= 0 && x < W && y >= 0 && y < H; }
+  function key(x, y) { return y * W + x; }
+
+  /* Weighted colour pick; goal colour gets a gentle bias so collect
+     goals stay reachable (fairness). */
+  function pickColor(rng, colors, biasColor) {
+    if (biasColor != null && biasColor >= 0 && biasColor < colors && rng() < 0.16)
+      return biasColor;
+    return Math.floor(rng() * colors);
+  }
+
+  /* Find all match groups. A group merges intersecting runs (L/T/+).
+     Returns [{color, cells:[{x,y}], runs:[{dir:'h'|'v',cells:[...]}]}] */
+  function findMatches(board) {
+    var runs = [], x, y, c, len, i;
+    for (y = 0; y < H; y++) {           /* horizontal runs */
+      x = 0;
+      while (x < W) {
+        var g = board[y][x]; c = g ? g.c : -9; len = 1;
+        while (x + len < W && board[y][x + len] && board[y][x + len].c === c && c >= 0) len++;
+        if (c >= 0 && len >= 3) {
+          var cells = []; for (i = 0; i < len; i++) cells.push({ x: x + i, y: y });
+          runs.push({ dir: "h", color: c, cells: cells });
+        }
+        x += Math.max(1, len);
+      }
+    }
+    for (x = 0; x < W; x++) {           /* vertical runs */
+      y = 0;
+      while (y < H) {
+        var g2 = board[y][x]; c = g2 ? g2.c : -9; len = 1;
+        while (y + len < H && board[y + len][x] && board[y + len][x].c === c && c >= 0) len++;
+        if (c >= 0 && len >= 3) {
+          var cells2 = []; for (i = 0; i < len; i++) cells2.push({ x: x, y: y + i });
+          runs.push({ dir: "v", color: c, cells: cells2 });
+        }
+        y += Math.max(1, len);
+      }
+    }
+    /* merge runs that share a cell into one group */
+    var groups = [], used = runs.map(function () { return false; });
+    for (i = 0; i < runs.length; i++) {
+      if (used[i]) continue;
+      var grp = { color: runs[i].color, runs: [runs[i]], cells: [] };
+      var cellSet = {}, queue = [i]; used[i] = true;
+      while (queue.length) {
+        var r = runs[queue.pop()];
+        r.cells.forEach(function (cl) {
+          if (!cellSet[key(cl.x, cl.y)]) { cellSet[key(cl.x, cl.y)] = 1; grp.cells.push(cl); }
+        });
+        for (var j = 0; j < runs.length; j++) {
+          if (used[j] || runs[j].color !== grp.color) continue;
+          var touches = runs[j].cells.some(function (cl) { return cellSet[key(cl.x, cl.y)]; });
+          if (touches) { used[j] = true; grp.runs.push(runs[j]); queue.push(j); }
+        }
+      }
+      groups.push(grp);
+    }
+    return groups;
+  }
+
+  /* Does a run of 3+ pass through (x,y)? Fast local check used for
+     move search instead of scanning the whole board per candidate. */
+  function matchAt(board, x, y) {
+    var g = board[y][x]; if (!g || g.c < 0) return false;
+    var n = 1, i;
+    for (i = x - 1; i >= 0 && board[y][i] && board[y][i].c === g.c; i--) n++;
+    for (i = x + 1; i < W && board[y][i] && board[y][i].c === g.c; i++) n++;
+    if (n >= 3) return true;
+    n = 1;
+    for (i = y - 1; i >= 0 && board[i][x] && board[i][x].c === g.c; i--) n++;
+    for (i = y + 1; i < H && board[i][x] && board[i][x].c === g.c; i++) n++;
+    return n >= 3;
+  }
+
+  /* All legal swaps: [{ax,ay,bx,by}] — a swap is legal if it creates a
+     match, or involves a pearl bomb (bomb swaps always work). */
+  function findMoves(board) {
+    var moves = [], dirs = [[1, 0], [0, 1]];
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      for (var d = 0; d < 2; d++) {
+        var nx = x + dirs[d][0], ny = y + dirs[d][1];
+        if (!inB(nx, ny)) continue;
+        var a = board[y][x], b = board[ny][nx];
+        if (!a || !b) continue;
+        if (a.s === S_BOMB || b.s === S_BOMB) {
+          moves.push({ ax: x, ay: y, bx: nx, by: ny }); continue;
+        }
+        board[y][x] = b; board[ny][nx] = a;
+        var ok = matchAt(board, x, y) || matchAt(board, nx, ny);
+        board[y][x] = a; board[ny][nx] = b;
+        if (ok) moves.push({ ax: x, ay: y, bx: nx, by: ny });
+      }
+    }
+    return moves;
+  }
+  function hasMove(board) { return findMoves(board).length > 0; }
+
+  /* Generate a board with NO initial matches and at least one move. */
+  function genBoard(rng, colors, biasColor) {
+    for (var attempt = 0; attempt < 200; attempt++) {
+      var board = [];
+      for (var y = 0; y < H; y++) {
+        var row = [];
+        for (var x = 0; x < W; x++) {
+          var banned = {};
+          if (x >= 2 && row[x - 1].c === row[x - 2].c) banned[row[x - 1].c] = 1;
+          if (y >= 2 && board[y - 1][x].c === board[y - 2][x].c) banned[board[y - 1][x].c] = 1;
+          var c, guard = 0;
+          do { c = pickColor(rng, colors, biasColor); guard++; }
+          while (banned[c] && guard < 40);
+          if (banned[c]) { for (c = 0; c < colors; c++) if (!banned[c]) break; }
+          row.push(gem(c));
+        }
+        board.push(row);
+      }
+      if (findMatches(board).length === 0 && hasMove(board)) return board;
+    }
+    return board; /* practically unreachable */
+  }
+
+  /* Free auto-shuffle: permute plain-gem colours (specials & jelly stay),
+     guaranteeing no instant matches and at least one legal move. */
+  function shuffleBoard(board, rng, colors) {
+    var spots = [], cols = [], x, y;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var g = board[y][x];
+      if (g && g.s === S_NONE) { spots.push([x, y]); cols.push(g.c); }
+    }
+    for (var attempt = 0; attempt < 300; attempt++) {
+      var pool = cols.slice();
+      for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(rng() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+      }
+      spots.forEach(function (p, k) { board[p[1]][p[0]].c = pool[k]; });
+      if (findMatches(board).length === 0 && hasMove(board)) return true;
+    }
+    /* fallback: regenerate plain colours fresh (still keeps specials) */
+    for (var a2 = 0; a2 < 300; a2++) {
+      spots.forEach(function (p) { board[p[1]][p[0]].c = Math.floor(rng() * colors); });
+      if (findMatches(board).length === 0 && hasMove(board)) return true;
+    }
+    return false;
+  }
+
+  function jellyLayout(rng, count, twoLayerFrac) {
+    var jelly = [], x, y;
+    for (y = 0; y < H; y++) { var r = []; for (x = 0; x < W; x++) r.push(0); jelly.push(r); }
+    var cells = [];
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) cells.push([x, y]);
+    /* grow a blobby patch from a seed cell so jelly feels designed */
+    var start = cells[Math.floor(rng() * cells.length)];
+    var chosen = {}, frontier = [start]; chosen[key(start[0], start[1])] = 1;
+    var list = [start];
+    while (list.length < count && frontier.length) {
+      var cur = frontier.splice(Math.floor(rng() * frontier.length), 1)[0];
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) {
+        var nx = cur[0] + d[0], ny = cur[1] + d[1];
+        if (inB(nx, ny) && !chosen[key(nx, ny)]) {
+          chosen[key(nx, ny)] = 1; frontier.push([nx, ny]);
+          if (list.length < count) list.push([nx, ny]);
+        }
+      });
+    }
+    list.forEach(function (p) { jelly[p[1]][p[0]] = rng() < twoLayerFrac ? 2 : 1; });
+    return jelly;
+  }
+  function jellyTotal(jelly) {
+    var t = 0; jelly.forEach(function (r) { r.forEach(function (v) { t += v; }); });
+    return t;
+  }
+
+  /* ---- level definitions (procedural, endless) ---- */
+  /* Calibrated with tests/bot-sim.js (greedy bot, 12 seeds/level):
+     early levels ~100% bot wins, late levels challenging but winnable.
+     Humans also get hints, free shuffle and optional +5 moves. */
+  function levelDef(n) {
+    var colors = n >= 16 ? 6 : 5;
+    var kind = (n - 1) % 3;               /* 0 collect, 1 jelly, 2 score */
+    var def = { n: n, colors: colors, kind: kind, moves: 24, bias: -1 };
+    if (kind === 0) {
+      def.goalColor = (n * 2 + 1) % colors;
+      def.bias = def.goalColor;
+      /* 6th colour from level 16 makes collecting much slower, so the
+         target curve flattens and moves step up there (bot-calibrated) */
+      def.amount = n < 16 ? 34 + Math.round(n * 3)
+                          : Math.min(78, 55 + Math.round((n - 16) * 1.2));
+      def.moves = n < 16 ? 18 + Math.floor(n / 3)
+                         : 29 + Math.min(6, Math.floor((n - 16) / 3));
+    } else if (kind === 1) {
+      def.jellyCells = Math.min(26, 8 + Math.round(n * 0.8));
+      def.twoLayer = Math.min(0.38, 0.08 + n * 0.013);
+      def.moves = n < 16 ? 20 + Math.floor(n / 3)
+                         : 31 + Math.min(6, Math.floor((n - 16) / 3));
+    } else {
+      def.amount = n < 16 ? 15000 + n * 800 : 19500 + (n - 16) * 380;
+      def.moves = 20 + Math.min(14, Math.floor(n / 2.2));
+    }
+    def.star2 = Math.round(11000 + n * 420);
+    def.star3 = Math.round(16000 + n * 600);
+    if (kind === 2) { def.star2 = Math.round(def.amount * 1.12); def.star3 = Math.round(def.amount * 1.35); }
+    def.pearls = 10 + Math.min(20, n);    /* base pearl reward */
+    return def;
+  }
+  function dailyDef(dateStr) {
+    var seed = hashStr("pearl-daily-" + dateStr);
+    var rng = mulberry(seed);
+    var n = 6 + Math.floor(rng() * 10);   /* mid-difficulty flavour */
+    var def = levelDef(n);
+    def.n = 0; def.daily = true; def.date = dateStr; def.seed = seed;
+    def.pearls = 50;
+    return def;
+  }
+
+  function newState(def, rng) {
+    var jelly;
+    if (def.kind === 1) jelly = jellyLayout(rng, def.jellyCells, def.twoLayer);
+    else { jelly = []; for (var y = 0; y < H; y++) { var r = []; for (var x = 0; x < W; x++) r.push(0); jelly.push(r); } }
+    return {
+      def: def, board: genBoard(rng, def.colors, def.bias), jelly: jelly,
+      score: 0, collected: 0, jellyLeft: jellyTotal(jelly),
+      movesLeft: def.moves, comboBest: 0, specialsMade: 0
+    };
+  }
+  function goalMet(st) {
+    if (st.def.kind === 0) return st.collected >= st.def.amount;
+    if (st.def.kind === 1) return st.jellyLeft <= 0;
+    return st.score >= st.def.amount;
+  }
+  function cloneState(st) {
+    return { def: st.def, board: cloneBoard(st.board), jelly: cloneJelly(st.jelly),
+      score: st.score, collected: st.collected, jellyLeft: st.jellyLeft,
+      movesLeft: st.movesLeft, comboBest: st.comboBest, specialsMade: st.specialsMade };
+  }
+
+  /* Expand a cleared-set through special-gem chain reactions. */
+  function expandSpecials(board, cleared) {
+    var queue = Object.keys(cleared).map(Number), seenSpecial = {};
+    while (queue.length) {
+      var k = queue.pop(), x = k % W, y = (k / W) | 0, g = board[y][x];
+      if (!g || g.s === S_NONE || seenSpecial[k]) continue;
+      seenSpecial[k] = 1;
+      var add = function (cx, cy) {
+        if (!inB(cx, cy) || !board[cy][cx]) return;
+        var ck = key(cx, cy);
+        if (!cleared[ck]) { cleared[ck] = 1; queue.push(ck); }
+      };
+      var i, j;
+      if (g.s === S_ROW) for (i = 0; i < W; i++) add(i, y);
+      else if (g.s === S_COL) for (i = 0; i < H; i++) add(x, i);
+      else if (g.s === S_AREA)
+        for (j = y - 1; j <= y + 1; j++) for (i = x - 1; i <= x + 1; i++) add(i, j);
+      else if (g.s === S_BOMB) {
+        /* a blasted bomb pops the most common colour on the board */
+        var counts = {}, best = 0, bestN = -1;
+        board.forEach(function (row) { row.forEach(function (gg) {
+          if (gg && gg.c >= 0) { counts[gg.c] = (counts[gg.c] || 0) + 1; } }); });
+        Object.keys(counts).forEach(function (c) {
+          if (counts[c] > bestN) { bestN = counts[c]; best = +c; } });
+        for (j = 0; j < H; j++) for (i = 0; i < W; i++)
+          if (board[j][i] && board[j][i].c === best) add(i, j);
+      }
+    }
+    return cleared;
+  }
+
+  /* Decide which special (if any) a match group creates, and where. */
+  function creationFor(group, swappedKeys) {
+    var maxRun = Math.max.apply(null, group.runs.map(function (r) { return r.cells.length; }));
+    var type = S_NONE;
+    if (maxRun >= 5) type = S_BOMB;
+    else if (group.runs.length >= 2) type = S_AREA;          /* L / T / + */
+    else if (maxRun === 4) type = group.runs[0].dir === "h" ? S_ROW : S_COL;
+    if (type === S_NONE) return null;
+    /* placement: a swapped cell inside the group if possible, else the
+       intersection / middle cell; prefer a plain gem. */
+    var spot = null;
+    group.cells.forEach(function (cl) {
+      if (!spot && swappedKeys && swappedKeys[key(cl.x, cl.y)]) spot = cl; });
+    if (!spot) {
+      var counts = {};
+      group.cells.forEach(function (cl) { counts[key(cl.x, cl.y)] = (counts[key(cl.x, cl.y)] || 0) + 1; });
+      var bestN = 0;
+      group.runs.forEach(function (r) { r.cells.forEach(function (cl) {
+        var n = 0;
+        group.runs.forEach(function (r2) { if (r2.cells.some(function (c2) { return c2.x === cl.x && c2.y === cl.y; })) n++; });
+        if (n > bestN) { bestN = n; spot = cl; }
+      }); });
+      if (!spot || bestN < 2) {
+        var run = group.runs[0];
+        spot = run.cells[Math.floor(run.cells.length / 2)];
+      }
+    }
+    return { x: spot.x, y: spot.y, s: type, c: type === S_BOMB ? -1 : group.color };
+  }
+
+  /* Apply gravity + refill. Returns nothing; mutates board. */
+  function applyGravity(board, rng, colors, biasColor) {
+    for (var x = 0; x < W; x++) {
+      var write = H - 1;
+      for (var y = H - 1; y >= 0; y--) {
+        if (board[y][x]) {
+          var g = board[y][x];
+          board[y][x] = null; board[write][x] = g; write--;
+        }
+      }
+      for (var y2 = write; y2 >= 0; y2--) {
+        /* Soft anti-match refill: fresh gems avoid instantly completing
+           a triple with the two below / two left, so cascades come from
+           falling gems aligning (skill + luck) rather than pure refill
+           randomness. Cascades still happen, just less explosively. */
+        var banned = {};
+        if (y2 + 2 < H && board[y2 + 1][x] && board[y2 + 2][x] &&
+            board[y2 + 1][x].c === board[y2 + 2][x].c && board[y2 + 1][x].c >= 0)
+          banned[board[y2 + 1][x].c] = 1;
+        if (x >= 2 && board[y2][x - 1] && board[y2][x - 2] &&
+            board[y2][x - 1].c === board[y2][x - 2].c && board[y2][x - 1].c >= 0)
+          banned[board[y2][x - 1].c] = 1;
+        var c = pickColor(rng, colors, biasColor), guard = 0;
+        while (banned[c] && guard++ < 12) c = pickColor(rng, colors, biasColor);
+        board[y2][x] = gem(c);
+      }
+    }
+  }
+
+  /* Resolve all matches/cascades in st. firstCleared (optional) is a
+     pre-seeded cleared-set (bomb swaps). Returns animation steps:
+     [{cleared:[{x,y,c,s,id}], created:[{x,y,c,s,id}], snapshot, combo,
+       gained, jellyHit:[{x,y}]}]. Mutates st (board/jelly/score/...). */
+  function resolve(st, rng, swappedKeys, firstCleared) {
+    var steps = [], combo = 0, pending = firstCleared || null;
+    while (true) {
+      var cleared = {}, created = [];
+      if (pending) { cleared = pending; pending = null; }
+      else {
+        var groups = findMatches(st.board);
+        if (!groups.length) break;
+        groups.forEach(function (grp) {
+          var mk = creationFor(grp, combo === 0 ? swappedKeys : null);
+          if (mk) created.push(mk);
+          grp.cells.forEach(function (cl) { cleared[key(cl.x, cl.y)] = 1; });
+        });
+        created.forEach(function (mk) { delete cleared[key(mk.x, mk.y)]; });
+      }
+      expandSpecials(st.board, cleared);
+      created.forEach(function (mk) { delete cleared[key(mk.x, mk.y)]; });
+      combo++;
+      if (combo > st.comboBest) st.comboBest = combo;
+      var clearedList = [], jellyHit = [], gained = 0;
+      Object.keys(cleared).forEach(function (k) {
+        k = +k; var x = k % W, y = (k / W) | 0, g = st.board[y][x];
+        if (!g) return;
+        clearedList.push({ x: x, y: y, c: g.c, s: g.s, id: g.id });
+        gained += 60 * combo;
+        if (st.def.kind === 0 && g.c === st.def.goalColor) st.collected++;
+        if (st.jelly[y][x] > 0) {
+          st.jelly[y][x]--; st.jellyLeft--; jellyHit.push({ x: x, y: y });
+          gained += 40 * combo;
+        }
+        st.board[y][x] = null;
+      });
+      var createdList = created.map(function (mk) {
+        var g = st.board[mk.y][mk.x];
+        if (g) { g.c = mk.c; g.s = mk.s; }
+        else { g = gem(mk.c, mk.s); st.board[mk.y][mk.x] = g; }
+        st.specialsMade++;
+        gained += mk.s === S_BOMB ? 500 : 200;
+        return { x: mk.x, y: mk.y, c: mk.c, s: mk.s, id: g.id };
+      });
+      st.score += gained;
+      applyGravity(st.board, rng, st.def.colors, st.def.bias);
+      steps.push({ cleared: clearedList, created: createdList, combo: combo,
+        gained: gained, jellyHit: jellyHit, snapshot: cloneBoard(st.board),
+        jellySnapshot: cloneJelly(st.jelly) });
+      if (combo > 40) break; /* safety */
+    }
+    return steps;
+  }
+
+  /* Attempt a swap. Mutates st only when valid (and spends a move).
+     Returns {valid, steps, shuffled} — shuffled=true when the board had
+     no moves left afterwards and was auto-shuffled for free. */
+  function attemptSwap(st, ax, ay, bx, by, rng) {
+    var a = st.board[ay][ax], b = st.board[by][bx];
+    if (!a || !b || Math.abs(ax - bx) + Math.abs(ay - by) !== 1)
+      return { valid: false, steps: [] };
+    var steps;
+    if (a.s === S_BOMB || b.s === S_BOMB) {
+      var bomb = a.s === S_BOMB ? { g: a, x: ax, y: ay } : { g: b, x: bx, y: by };
+      var other = a.s === S_BOMB ? { g: b, x: bx, y: by } : { g: a, x: ax, y: ay };
+      var cleared = {};
+      cleared[key(bomb.x, bomb.y)] = 1;
+      if (other.g.s === S_BOMB) {
+        for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) cleared[key(x, y)] = 1;
+      } else {
+        cleared[key(other.x, other.y)] = 1;
+        for (var y2 = 0; y2 < H; y2++) for (var x2 = 0; x2 < W; x2++) {
+          var g = st.board[y2][x2];
+          if (g && g.c === other.g.c) cleared[key(x2, y2)] = 1;
+        }
+      }
+      st.movesLeft--;
+      steps = resolve(st, rng, null, cleared);
+    } else {
+      st.board[ay][ax] = b; st.board[by][bx] = a;
+      if (!matchAt(st.board, ax, ay) && !matchAt(st.board, bx, by)) {
+        st.board[ay][ax] = a; st.board[by][bx] = b;
+        return { valid: false, steps: [] };
+      }
+      st.movesLeft--;
+      var swapped = {}; swapped[key(ax, ay)] = 1; swapped[key(bx, by)] = 1;
+      steps = resolve(st, rng, swapped, null);
+    }
+    var shuffled = false;
+    if (!goalMet(st) && st.movesLeft > 0 && !hasMove(st.board)) {
+      shuffleBoard(st.board, rng, st.def.colors);
+      shuffled = true;
+      if (steps.length) steps[steps.length - 1].snapshot = cloneBoard(st.board);
+    }
+    return { valid: true, steps: steps, shuffled: shuffled };
+  }
+
+  function starsFor(st) {
+    var total = st.score + st.movesLeft * 120;
+    if (total >= st.def.star3) return 3;
+    if (total >= st.def.star2) return 2;
+    return 1;
+  }
+
+  return { W: W, H: H, S_NONE: S_NONE, S_ROW: S_ROW, S_COL: S_COL,
+    S_AREA: S_AREA, S_BOMB: S_BOMB, mulberry: mulberry, hashStr: hashStr,
+    gem: gem, cloneBoard: cloneBoard, cloneJelly: cloneJelly,
+    findMatches: findMatches, findMoves: findMoves, hasMove: hasMove, matchAt: matchAt,
+    genBoard: genBoard, shuffleBoard: shuffleBoard, jellyLayout: jellyLayout,
+    jellyTotal: jellyTotal, levelDef: levelDef, dailyDef: dailyDef,
+    newState: newState, goalMet: goalMet, cloneState: cloneState,
+    expandSpecials: expandSpecials, creationFor: creationFor,
+    resolve: resolve, attemptSwap: attemptSwap, starsFor: starsFor, key: key };
+})();
+</script>
+<script>
+"use strict";
+/* ================= 3) Save (localStorage + SDK data mirror) ================= */
+var SAVE_KEY = "pearlMatchSaveV1";
+var DECOS = [
+  { name: "Pink Coral", cost: 20 }, { name: "Bubble Arch", cost: 35 },
+  { name: "Candy Shell", cost: 50 }, { name: "Mint Seaweed", cost: 70 },
+  { name: "Starfish Pal", cost: 95 }, { name: "Lavender Anemone", cost: 125 },
+  { name: "Pearl Clam", cost: 160 }, { name: "Sugar Seahorse", cost: 200 },
+  { name: "Jellyfish Lamp", cost: 250 }, { name: "Candy Castle", cost: 320 },
+  { name: "Rainbow Reef Arch", cost: 420 }, { name: "Golden Pearl Throne", cost: 560 }
+];
+function defaultSave() {
+  return { level: 1, stars: {}, pearls: 0, decos: [], dailyLast: "",
+           dailyStreak: 0, music: true, sfx: true };
+}
+var save = defaultSave();
+function loadSave() {
+  var raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { /* private mode */ }
+  if (!raw) { try { raw = CG.dataGet(SAVE_KEY); } catch (e) { /* ignore */ } }
+  if (raw) {
+    try {
+      var s = JSON.parse(raw), d = defaultSave();
+      for (var k in d) if (s[k] !== undefined) d[k] = s[k];
+      save = d;
+    } catch (e) { save = defaultSave(); }
+  }
+}
+function persist() {
+  var raw = JSON.stringify(save);
+  try { localStorage.setItem(SAVE_KEY, raw); } catch (e) { /* ignore */ }
+  try { CG.dataSet(SAVE_KEY, raw); } catch (e) { /* ignore */ }
+}
+
+/* ================= 4) Procedural audio (WebAudio) =================
+   Music-box plucks + soft pad, C major, cute and calm. SFX: swap,
+   match pops rising with cascade, special blast, win jingle.
+   Starts on first user gesture; pauses when tab hidden; ducks in ads. */
+var Audio2 = (function () {
+  var ctx = null, master = null, musicGain = null, sfxGain = null;
+  var timer = null, nextBar = 0, bar = 0, ducked = false;
+  var CHORDS = [ [261.63, 329.63, 392.00],   /* C  */
+                 [220.00, 261.63, 329.63],   /* Am */
+                 [174.61, 220.00, 261.63],   /* F  */
+                 [196.00, 246.94, 293.66] ]; /* G  */
+  var MEL = [523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33];
+  function ensure() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      musicGain = ctx.createGain(); musicGain.gain.value = 0.5; musicGain.connect(master);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = 0.9; sfxGain.connect(master);
+      return true;
+    } catch (e) { return false; }
+  }
+  function tone(freq, t, dur, vol, type, dest, slideTo) {
+    if (!ctx) return;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || sfxGain);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function scheduleBar(t, b) {
+    var chord = CHORDS[b % 4], beat = 0.62;
+    chord.forEach(function (f) { tone(f, t, beat * 4, 0.05, "triangle", musicGain); });
+    tone(chord[0] / 2, t, beat * 2, 0.07, "sine", musicGain);
+    for (var i = 0; i < 4; i++) {
+      var note = MEL[(b * 3 + i * 2 + ((b + i) % 3)) % MEL.length];
+      tone(note, t + i * beat, 0.55, 0.11, "sine", musicGain);
+      tone(note * 2, t + i * beat, 0.3, 0.03, "sine", musicGain);
+    }
+  }
+  function pump() {
+    if (!ctx) return;
+    while (nextBar < ctx.currentTime + 0.4) {
+      scheduleBar(nextBar, bar); bar++; nextBar += 0.62 * 4;
+    }
+  }
+  function startMusic() {
+    if (!save.music || ducked || document.hidden) return;
+    if (!ensure()) return;
+    if (timer) return;
+    nextBar = ctx.currentTime + 0.06; pump();
+    timer = setInterval(pump, 200);
+  }
+  function stopMusic() { if (timer) { clearInterval(timer); timer = null; } }
+  function refresh() { if (save.music && !ducked && !document.hidden) startMusic(); else stopMusic(); }
+  function duck(on) { ducked = !!on; refresh(); }
+  function sfx(name, opt) {
+    if (!save.sfx || ducked) return;
+    if (!ensure()) return;
+    var t = ctx.currentTime + 0.01; opt = opt || {};
+    if (name === "swap") tone(520, t, 0.14, 0.12, "sine", sfxGain, 760);
+    else if (name === "bad") tone(300, t, 0.18, 0.1, "sine", sfxGain, 210);
+    else if (name === "pop") {
+      var base = 620 * Math.pow(1.122, Math.min(8, (opt.combo || 1) - 1) * 2);
+      tone(base, t, 0.22, 0.16, "sine", sfxGain, base * 1.5);
+      tone(base * 2, t + 0.03, 0.18, 0.07, "sine", sfxGain);
+    }
+    else if (name === "blast") {
+      tone(180, t, 0.4, 0.2, "triangle", sfxGain, 60);
+      tone(1200, t, 0.3, 0.1, "sine", sfxGain, 2400);
+    }
+    else if (name === "special") { tone(880, t, 0.25, 0.14, "sine", sfxGain, 1320); }
+    else if (name === "select") tone(740, t, 0.08, 0.07, "sine", sfxGain);
+    else if (name === "win") [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+      tone(f, t + i * 0.13, 0.5, 0.15, "sine", sfxGain); });
+    else if (name === "fail") [392, 329.63, 261.63].forEach(function (f, i) {
+      tone(f, t + i * 0.16, 0.4, 0.12, "triangle", sfxGain); });
+    else if (name === "coin") { tone(988, t, 0.12, 0.12, "sine", sfxGain); tone(1319, t + 0.07, 0.2, 0.12, "sine", sfxGain); }
+  }
+  return { ensure: ensure, refresh: refresh, duck: duck, sfx: sfx,
+           isPlaying: function () { return !!timer; } };
+})();
+
+/* ================= 5) UI, rendering, input ================= */
+var COLORS = [
+  { name: "Pink",     main: "#ff6fae", light: "#ffb3d1", dark: "#d63d7f", shape: "heart" },
+  { name: "Mint",     main: "#3fd6a4", light: "#a7f0d4", dark: "#1d9e74", shape: "leaf" },
+  { name: "Lavender", main: "#a678f0", light: "#d3bdfa", dark: "#7a4fd0", shape: "diamond" },
+  { name: "Sky",      main: "#4db8f0", light: "#a8defa", dark: "#2284c4", shape: "drop" },
+  { name: "Lemon",    main: "#ffc93c", light: "#ffe89a", dark: "#e09c00", shape: "star" },
+  { name: "Peach",    main: "#ff9a5c", light: "#ffc9a3", dark: "#e06a24", shape: "circle" }
+];
+function $(id) { return document.getElementById(id); }
+var cv = $("cv"), ctx = cv.getContext("2d");
+var view = { size: 320, cell: 40, dpr: 1 };
+var G = {
+  screen: "title",        /* title | play | pause | win | fail | menu overlays */
+  mode: "level",          /* level | daily */
+  level: 1, def: null, st: null, rng: null,
+  busy: false, selected: null, hint: null, lastAction: 0,
+  renderGems: {},         /* id -> {id,c,s,x,y,tx,ty,scale,alpha} cell units */
+  particles: [], floaters: [], confetti: [],
+  drag: null, startedAt: 0
+};
+var toastTimer = null;
+function toast(msg, ms) {
+  var el = $("toast"); el.textContent = msg; el.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 1800);
+}
+function showOv(id) {
+  ["titleOv","howOv","pauseOv","winOv","failOv","mapOv","reefOv"].forEach(function (o) {
+    $(o).classList.toggle("hidden", o !== id);
+  });
+}
+function hideOvs() { showOv(null); }
+
+/* ---------- layout / resize (DPR capped, crop-safe padding) ---------- */
+function resize() {
+  var stage = $("stage");
+  var w = stage.clientWidth || window.innerWidth || 360;
+  var h = stage.clientHeight || (window.innerHeight - 60) || 480;
+  var size = Math.max(240, Math.min(w - 8, h - 8, 560));
+  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  view.size = size; view.cell = size / PM.W;
+  cv.style.width = size + "px"; cv.style.height = size + "px";
+  cv.width = Math.round(size * view.dpr); cv.height = Math.round(size * view.dpr);
+}
+window.addEventListener("resize", resize);
+
+/* ---------- HUD ---------- */
+function goalText() {
+  /* compact by design: one-row HUD must fit 360px portrait unclipped */
+  if (!G.st) return "Level " + save.level;
+  var d = G.def, prefix = G.mode === "daily" ? "Daily" : "Lv" + d.n;
+  if (d.kind === 0) return prefix + " " + COLORS[d.goalColor].name + " " +
+    Math.min(G.st.collected, d.amount) + "/" + d.amount;
+  if (d.kind === 1) return prefix + " Jelly " + G.st.jellyLeft;
+  var k = function (v) { return v >= 10000 ? (v / 1000).toFixed(1) + "k" : v; };
+  return prefix + " ★" + k(G.st.score) + "/" + k(d.amount);
+}
+function goalFrac() {
+  if (!G.st) return 0;
+  var d = G.def;
+  if (d.kind === 0) return Math.min(1, G.st.collected / d.amount);
+  if (d.kind === 1) return G.jellyStart ? 1 - G.st.jellyLeft / G.jellyStart : 1;
+  return Math.min(1, G.st.score / d.amount);
+}
+function updateHUD() {
+  $("goalText").textContent = goalText();
+  $("goalBar").style.width = Math.round(goalFrac() * 100) + "%";
+  var dot = $("goalDot");
+  if (G.def && G.def.kind === 0) dot.style.background = COLORS[G.def.goalColor].main;
+  else if (G.def && G.def.kind === 1) dot.style.background = "#ff9ad5";
+  else dot.style.background = "#ffc93c";
+  $("movesText").textContent = G.st ? G.st.movesLeft : "–";
+  $("movesPill").style.color = (G.st && G.st.movesLeft <= 5) ? "#e14b96" : "";
+  $("pearlText").textContent = save.pearls;
+  $("musicBtn").classList.toggle("off", !save.music);
+  $("sfxBtn").classList.toggle("off", !save.sfx);
+  $("playBtn").textContent = "▶ Play Level " + save.level;
+  var streak = save.dailyStreak ? " · streak " + save.dailyStreak + " 🔥" : "";
+  $("titleInfo").textContent = "○ " + save.pearls + " pearls" + streak +
+    " · Swap glossy gems, pop matches, decorate your reef!";
+}
+
+/* ---------- reef scene strip (title) + decorations ---------- */
+function drawDeco(c, idx, x, y, s, t) {
+  var bob = Math.sin(t / 700 + idx * 1.7) * s * 0.04;
+  c.save(); c.translate(x, y + bob);
+  var cols = ["#ff6fae","#3fd6a4","#ffb3d1","#2bb58c","#ff9a5c","#a678f0",
+              "#fff3f8","#ffc93c","#c9a7f5","#ff8fc0","#4db8f0","#ffd700"];
+  c.fillStyle = cols[idx % cols.length]; c.strokeStyle = "rgba(255,255,255,.85)";
+  c.lineWidth = Math.max(1.5, s * 0.05);
+  if (idx === 4) { /* starfish */
+    c.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? s * 0.45 : s;
+      var px = Math.cos(a) * r, py = Math.sin(a) * r;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.closePath(); c.fill(); c.stroke();
+  } else if (idx === 1 || idx === 10) { /* arch */
+    c.lineWidth = s * 0.28; c.strokeStyle = cols[idx];
+    c.beginPath(); c.arc(0, s * 0.4, s * 0.85, Math.PI, 0); c.stroke();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(-s * 0.85, s * 0.4, s * 0.18, 0, 7); c.fill();
+    c.beginPath(); c.arc(s * 0.85, s * 0.4, s * 0.18, 0, 7); c.fill();
+  } else if (idx === 9) { /* castle */
+    c.fillRect(-s * 0.7, -s * 0.2, s * 1.4, s * 0.9);
+    c.fillRect(-s * 0.85, -s * 0.75, s * 0.42, s * 1.45);
+    c.fillRect(s * 0.43, -s * 0.75, s * 0.42, s * 1.45);
+    c.fillStyle = "#e14b96";
+    [-0.64, 0.64].forEach(function (dx) {
+      c.beginPath(); c.moveTo(dx * s - s * 0.28, -s * 0.75);
+      c.lineTo(dx * s, -s * 1.25); c.lineTo(dx * s + s * 0.28, -s * 0.75);
+      c.closePath(); c.fill();
+    });
+  } else if (idx === 8) { /* jellyfish lamp */
+    c.beginPath(); c.arc(0, 0, s * 0.8, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = cols[idx]; c.lineWidth = s * 0.12;
+    for (var j = -2; j <= 2; j++) {
+      c.beginPath(); c.moveTo(j * s * 0.3, 0);
+      c.quadraticCurveTo(j * s * 0.3 + s * 0.2, s * 0.5, j * s * 0.3, s * 0.95); c.stroke();
+    }
+  } else if (idx === 3) { /* seaweed */
+    c.strokeStyle = cols[idx]; c.lineWidth = s * 0.22; c.lineCap = "round";
+    [-0.4, 0, 0.4].forEach(function (dx, k) {
+      c.beginPath(); c.moveTo(dx * s, s * 0.8);
+      c.quadraticCurveTo(dx * s + (k - 1) * s * 0.35, 0, dx * s, -s * (0.7 + k * 0.18));
+      c.stroke();
+    });
+  } else if (idx === 6 || idx === 11) { /* clam / throne pearl */
+    c.beginPath(); c.arc(0, s * 0.35, s * 0.85, Math.PI * 0.95, Math.PI * 2.05); c.fill(); c.stroke();
+    var g = c.createRadialGradient(-s * 0.15, -s * 0.25, s * 0.05, 0, -s * 0.1, s * 0.5);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(1, idx === 11 ? "#ffd700" : "#ffd6ec");
+    c.fillStyle = g; c.beginPath(); c.arc(0, -s * 0.08, s * 0.42, 0, 7); c.fill(); c.stroke();
+  } else { /* coral / shell / anemone / seahorse: glossy blob cluster */
+    [[0, 0, 0.62], [-0.55, 0.3, 0.45], [0.55, 0.3, 0.45], [0, -0.55, 0.42]].forEach(function (p) {
+      c.beginPath(); c.arc(p[0] * s, p[1] * s, p[2] * s, 0, 7); c.fill(); c.stroke();
+    });
+    c.fillStyle = "rgba(255,255,255,.75)";
+    c.beginPath(); c.arc(-s * 0.2, -s * 0.35, s * 0.16, 0, 7); c.fill();
+  }
+  c.restore();
+}
+function drawReefStrip(t) {
+  var rc = $("reefStrip"); if (!rc || !rc.getContext) return;
+  var c = rc.getContext("2d"), w = rc.width, h = rc.height;
+  var g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#b8e6ff"); g.addColorStop(0.65, "#c9f2e4"); g.addColorStop(1, "#ffe9c9");
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = "rgba(255,255,255,.55)";
+  for (var i = 0; i < 14; i++) {
+    var bx = (i * 97 + (t / 40 + i * 30) % 60) % w, by = h - ((t / 22 + i * 37) % h);
+    c.beginPath(); c.arc(bx, by, 3 + (i % 4) * 2, 0, 7); c.fill();
+  }
+  c.fillStyle = "#ffe3b3"; c.beginPath();
+  c.ellipse(w / 2, h + 26, w * 0.62, 52, 0, 0, 7); c.fill();
+  var owned = save.decos.slice().sort(function (a, b) { return a - b; });
+  if (!owned.length) {
+    c.fillStyle = "#a03d7c"; c.font = "800 25px system-ui,sans-serif";
+    c.textAlign = "center";
+    c.fillText("Win pearls to decorate your reef!", w / 2, h / 2 + 8);
+    drawDeco(c, 0, 52, h - 42, 26, t); drawDeco(c, 2, w - 52, h - 42, 26, t);
+    return;
+  }
+  owned.forEach(function (idx, k) {
+    var x = owned.length === 1 ? w / 2 : 44 + k * (w - 88) / (owned.length - 1);
+    drawDeco(c, idx, x, h - 46, 30, t);
+  });
+}
+
+/* ---------- board rendering ---------- */
+function shapePath(c, shape, r) {
+  c.beginPath();
+  var i, a;
+  if (shape === "heart") {
+    c.moveTo(0, r * 0.85);
+    c.bezierCurveTo(-r * 1.25, r * 0.05, -r * 0.95, -r * 0.95, 0, -r * 0.38);
+    c.bezierCurveTo(r * 0.95, -r * 0.95, r * 1.25, r * 0.05, 0, r * 0.85);
+  } else if (shape === "diamond") {
+    c.moveTo(0, -r); c.lineTo(r * 0.82, 0); c.lineTo(0, r); c.lineTo(-r * 0.82, 0);
+    c.closePath();
+  } else if (shape === "star") {
+    for (i = 0; i < 10; i++) {
+      a = -Math.PI / 2 + i * Math.PI / 5;
+      var rr = i % 2 ? r * 0.52 : r;
+      var px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.closePath();
+  } else if (shape === "drop") {
+    c.moveTo(0, -r);
+    c.bezierCurveTo(r * 0.85, -r * 0.05, r * 0.8, r * 0.55, 0, r * 0.88);
+    c.bezierCurveTo(-r * 0.8, r * 0.55, -r * 0.85, -r * 0.05, 0, -r);
+  } else if (shape === "leaf") {
+    c.moveTo(0, -r);
+    c.quadraticCurveTo(r, -r * 0.2, 0, r);
+    c.quadraticCurveTo(-r, -r * 0.2, 0, -r);
+  } else { /* circle / pearl */
+    c.arc(0, 0, r * 0.92, 0, 7);
+  }
+}
+function drawGem(c, g, cx, cy, cell, t) {
+  var r = cell * 0.40 * (g.scale || 1);
+  if (r <= 0.5) return;
+  c.save(); c.translate(cx, cy);
+  c.globalAlpha = g.alpha == null ? 1 : g.alpha;
+  /* soft shadow */
+  c.fillStyle = "rgba(150,60,130,.22)";
+  c.beginPath(); c.ellipse(0, r * 0.82, r * 0.78, r * 0.3, 0, 0, 7); c.fill();
+  if (g.s === PM.S_BOMB) {
+    var bg = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.15);
+    bg.addColorStop(0, "#ffffff"); bg.addColorStop(0.55, "#ffd6ec"); bg.addColorStop(1, "#c99af0");
+    c.fillStyle = bg; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+    c.lineWidth = Math.max(2, cell * 0.045); c.strokeStyle = "#fff"; c.stroke();
+    /* rainbow sprinkles */
+    COLORS.forEach(function (col, i) {
+      var a = t / 900 + i * Math.PI / 3;
+      c.fillStyle = col.main;
+      c.beginPath(); c.arc(Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58, r * 0.15, 0, 7); c.fill();
+    });
+    c.fillStyle = "rgba(255,255,255,.9)";
+    c.beginPath(); c.ellipse(-r * 0.36, -r * 0.44, r * 0.3, r * 0.17, -0.6, 0, 7); c.fill();
+    c.restore(); return;
+  }
+  var col = COLORS[g.c] || COLORS[0];
+  var grad = c.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.12, 0, 0, r * 1.25);
+  grad.addColorStop(0, col.light); grad.addColorStop(0.55, col.main); grad.addColorStop(1, col.dark);
+  shapePath(c, col.shape, r);
+  c.fillStyle = grad; c.fill();
+  c.lineWidth = Math.max(2, cell * 0.05); c.strokeStyle = "rgba(255,255,255,.92)"; c.stroke();
+  /* gloss highlight */
+  c.fillStyle = "rgba(255,255,255,.75)";
+  c.beginPath(); c.ellipse(-r * 0.34, -r * 0.44, r * 0.3, r * 0.16, -0.6, 0, 7); c.fill();
+  c.fillStyle = "rgba(255,255,255,.95)";
+  c.beginPath(); c.arc(r * 0.3, r * 0.34, r * 0.09, 0, 7); c.fill();
+  /* special markings */
+  if (g.s === PM.S_ROW || g.s === PM.S_COL) {
+    c.strokeStyle = "#fff"; c.lineWidth = Math.max(2.5, cell * 0.07); c.lineCap = "round";
+    [-0.32, 0.32].forEach(function (o) {
+      c.beginPath();
+      if (g.s === PM.S_ROW) { c.moveTo(-r * 0.95, o * r); c.lineTo(r * 0.95, o * r); }
+      else { c.moveTo(o * r, -r * 0.95); c.lineTo(o * r, r * 0.95); }
+      c.stroke();
+    });
+    c.fillStyle = "#fff";
+    var dirs = g.s === PM.S_ROW ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
+    dirs.forEach(function (d) {
+      c.beginPath();
+      c.moveTo(d[0] * r * 1.18, d[1] * r * 1.18);
+      c.lineTo(d[0] * r * 0.82 - d[1] * r * 0.24, d[1] * r * 0.82 + d[0] * r * 0.24);
+      c.lineTo(d[0] * r * 0.82 + d[1] * r * 0.24, d[1] * r * 0.82 - d[0] * r * 0.24);
+      c.closePath(); c.fill();
+    });
+  } else if (g.s === PM.S_AREA) {
+    c.fillStyle = "#fff";
+    c.save(); c.rotate(t / 1400);
+    shapePath(c, "star", r * 0.52); c.fill(); c.restore();
+    c.fillStyle = col.dark;
+    c.beginPath(); c.arc(0, 0, r * 0.16, 0, 7); c.fill();
+  }
+  c.restore();
+}
+function drawBoard(t) {
+  var size = view.size, cell = view.cell;
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  var g = ctx.createLinearGradient(0, 0, 0, size);
+  g.addColorStop(0, "#ffeef7"); g.addColorStop(0.55, "#e3f7ee"); g.addColorStop(1, "#d8f0ff");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  /* bubbles + sparkles background */
+  ctx.fillStyle = "rgba(255,255,255,.5)";
+  for (var i = 0; i < 22; i++) {
+    var bx = ((i * 137.5) % size), by = size - ((t / 30 + i * 83) % (size + 30));
+    ctx.beginPath(); ctx.arc(bx, by, 2.5 + (i % 4) * 1.8, 0, 7); ctx.fill();
+  }
+  /* checker cells + jelly */
+  var jelly = G.jellyView || (G.st && G.st.jelly);
+  for (var y = 0; y < PM.H; y++) for (var x = 0; x < PM.W; x++) {
+    ctx.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.34)" : "rgba(255,255,255,.16)";
+    roundRect(ctx, x * cell + 2, y * cell + 2, cell - 4, cell - 4, cell * 0.2); ctx.fill();
+    var j = jelly ? jelly[y][x] : 0;
+    if (j > 0) {
+      ctx.fillStyle = j >= 2 ? "rgba(255,110,190,.5)" : "rgba(255,160,215,.38)";
+      roundRect(ctx, x * cell + 3, y * cell + 3, cell - 6, cell - 6, cell * 0.22); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1.6; ctx.stroke();
+      if (j >= 2) {
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        ctx.beginPath(); ctx.arc(x * cell + cell * 0.3, y * cell + cell * 0.28, cell * 0.07, 0, 7); ctx.fill();
+      }
+    }
+  }
+  /* hint pulse */
+  if (G.hint && G.screen === "play" && !G.busy) {
+    var pulse = 0.55 + 0.45 * Math.sin(t / 180);
+    [[G.hint.ax, G.hint.ay], [G.hint.bx, G.hint.by]].forEach(function (p) {
+      ctx.strokeStyle = "rgba(255,170,0," + pulse.toFixed(2) + ")";
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, p[0] * cell + 3, p[1] * cell + 3, cell - 6, cell - 6, cell * 0.22);
+      ctx.stroke();
+    });
+  }
+  if (G.selected) {
+    ctx.strokeStyle = "#e14b96"; ctx.lineWidth = 3.5;
+    roundRect(ctx, G.selected.x * cell + 2.5, G.selected.y * cell + 2.5,
+      cell - 5, cell - 5, cell * 0.22); ctx.stroke();
+  }
+  Object.keys(G.renderGems).forEach(function (id) {
+    var gem = G.renderGems[id];
+    drawGem(ctx, gem, (gem.x + 0.5) * cell, (gem.y + 0.5) * cell, cell, t);
+  });
+  /* particles */
+  G.particles = G.particles.filter(function (p) { return t - p.t0 < p.life; });
+  G.particles.forEach(function (p) {
+    var k = (t - p.t0) / p.life;
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x + p.vx * k, p.y + p.vy * k + 60 * k * k, p.r * (1 - k * 0.5), 0, 7);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  /* floating score text */
+  G.floaters = G.floaters.filter(function (f) { return t - f.t0 < 950; });
+  G.floaters.forEach(function (f) {
+    var k = (t - f.t0) / 950;
+    ctx.globalAlpha = 1 - k;
+    ctx.font = "900 " + Math.round(cell * 0.52) + "px system-ui,sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.9)";
+    var fy = f.y - k * cell * 1.1;
+    ctx.strokeText(f.text, f.x, fy); ctx.fillStyle = f.color || "#e14b96";
+    ctx.fillText(f.text, f.x, fy);
+  });
+  ctx.globalAlpha = 1;
+  /* win confetti */
+  G.confetti = G.confetti.filter(function (p) { return t - p.t0 < 2600; });
+  G.confetti.forEach(function (p) {
+    var k = (t - p.t0) / 1000;
+    ctx.save();
+    ctx.translate(p.x + Math.sin(k * 3 + p.ph) * 18, p.y + k * 190);
+    ctx.rotate(k * p.spin);
+    ctx.globalAlpha = Math.max(0, 1 - k / 2.6);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-5, -3, 10, 6);
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function burst(cx, cy, color, n) {
+  var cell = view.cell, now = performance.now();
+  for (var i = 0; i < (n || 9); i++) {
+    var a = Math.random() * Math.PI * 2, sp = cell * (0.35 + Math.random() * 0.75);
+    G.particles.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - cell * 0.35,
+      r: 2.5 + Math.random() * 4, color: color, t0: now, life: 520 + Math.random() * 280 });
+  }
+}
+function confettiBurst() {
+  var now = performance.now();
+  for (var i = 0; i < 90; i++) {
+    G.confetti.push({ x: Math.random() * view.size, y: -20 - Math.random() * 90,
+      color: COLORS[i % COLORS.length].main, ph: Math.random() * 6,
+      spin: 2 + Math.random() * 5, t0: now });
+  }
+}
+
+/* ---------- animation helpers ---------- */
+function syncRender(snapshot, spawnAbove) {
+  var seen = {};
+  for (var y = 0; y < PM.H; y++) for (var x = 0; x < PM.W; x++) {
+    var g = snapshot[y][x]; if (!g) continue;
+    seen[g.id] = 1;
+    var rg = G.renderGems[g.id];
+    if (!rg) {
+      rg = { id: g.id, c: g.c, s: g.s, x: x, y: spawnAbove ? y - PM.H * 0.55 : y,
+             tx: x, ty: y, scale: 1, alpha: 1 };
+      G.renderGems[g.id] = rg;
+    }
+    rg.c = g.c; rg.s = g.s; rg.tx = x; rg.ty = y;
+  }
+  Object.keys(G.renderGems).forEach(function (id) {
+    if (!seen[id]) delete G.renderGems[id];
+  });
+}
+var tweens = [];
+function tween(dur, fn) {
+  return new Promise(function (resolve) {
+    tweens.push({ t0: performance.now(), dur: dur, fn: fn, resolve: resolve });
+  });
+}
+function stepTweens(now) {
+  for (var i = tweens.length - 1; i >= 0; i--) {
+    var tw = tweens[i], k = Math.min(1, (now - tw.t0) / tw.dur);
+    tw.fn(k);
+    if (k >= 1) { tweens.splice(i, 1); tw.resolve(); }
+  }
+  /* ease render gems toward targets */
+  Object.keys(G.renderGems).forEach(function (id) {
+    var g = G.renderGems[id];
+    g.x += (g.tx - g.x) * 0.34;
+    g.y += (g.ty - g.y) * 0.34;
+    if (Math.abs(g.tx - g.x) < 0.002) g.x = g.tx;
+    if (Math.abs(g.ty - g.y) < 0.002) g.y = g.ty;
+  });
+}
+function waitMs(ms) { return tween(ms, function () {}); }
+var rafOn = false;
+function loop(t) {
+  stepTweens(t || performance.now());
+  drawBoard(t || performance.now());
+  if (G.screen === "title") drawReefStrip(t || performance.now());
+  if (G.screen === "play" && !G.busy && !G.hint &&
+      performance.now() - G.lastAction > 5000 && G.st) {
+    var moves = PM.findMoves(G.st.board);
+    if (moves.length) G.hint = moves[0];
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+<script>
+"use strict";
+/* ---------- game flow ---------- */
+function todayStr(d) {
+  d = d || new Date();
+  return d.getUTCFullYear() + "-" +
+    String(d.getUTCMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getUTCDate()).padStart(2, "0");
+}
+function startLevel(n, mode) {
+  G.mode = mode || "level";
+  G.level = n;
+  G.def = G.mode === "daily" ? PM.dailyDef(todayStr()) : PM.levelDef(n);
+  G.rng = PM.mulberry(G.mode === "daily" ? G.def.seed
+    : (PM.hashStr("pearl-level-" + n) ^ (Date.now() & 0xffff)) >>> 0);
+  G.st = PM.newState(G.def, G.rng);
+  G.jellyStart = G.st.jellyLeft;
+  G.jellyView = PM.cloneJelly(G.st.jelly);
+  G.selected = null; G.hint = null; G.busy = false;
+  G.particles = []; G.floaters = []; G.confetti = [];
+  G.renderGems = {};
+  syncRender(G.st.board, true);
+  G.screen = "play"; G.lastAction = performance.now();
+  hideOvs(); updateHUD();
+  CG.gameplayStart();
+  var d = G.def;
+  toast(G.mode === "daily" ? "☀ Daily Level — good luck!"
+    : "Level " + n + ": " + (d.kind === 0 ? "Collect " + d.amount + " " + COLORS[d.goalColor].name
+      : d.kind === 1 ? "Clear all the jelly!" : "Score " + d.amount + "!"), 2100);
+}
+function toMenu() {
+  G.screen = "title"; G.busy = false;
+  CG.gameplayStop();
+  showOv("titleOv"); updateHUD(); drawReefStrip(performance.now());
+}
+async function animateSteps(steps) {
+  for (var si = 0; si < steps.length; si++) {
+    var step = steps[si], cell = view.cell;
+    var blast = step.cleared.some(function (c) { return c.s !== PM.S_NONE; });
+    Audio2.sfx(blast ? "blast" : "pop", { combo: step.combo });
+    if (step.created.length) setTimeout(function () { Audio2.sfx("special"); }, 90);
+    step.cleared.forEach(function (c) {
+      var rg = G.renderGems[c.id];
+      if (rg) rg.popping = true;
+      burst((c.x + 0.5) * cell, (c.y + 0.5) * cell,
+        c.c >= 0 ? COLORS[c.c].main : "#ffd6ec", c.s ? 16 : 8);
+    });
+    if (step.cleared.length) {
+      var mid = step.cleared[Math.floor(step.cleared.length / 2)];
+      G.floaters.push({ x: (mid.x + 0.5) * cell, y: (mid.y + 0.4) * cell,
+        text: "+" + step.gained, t0: performance.now() });
+    }
+    if (step.combo >= 2)
+      G.floaters.push({ x: view.size / 2, y: view.size * 0.3,
+        text: "Combo x" + step.combo + "!", color: "#2bb58c", t0: performance.now() });
+    var popping = step.cleared.map(function (c) { return G.renderGems[c.id]; })
+      .filter(Boolean);
+    await tween(210, function (k) {
+      popping.forEach(function (rg) { rg.scale = 1 + 0.35 * Math.sin(k * Math.PI) - k * 0.9; rg.alpha = 1 - k * 0.7; });
+    });
+    popping.forEach(function (rg) { delete G.renderGems[rg.id]; });
+    G.jellyView = step.jellySnapshot;
+    syncRender(step.snapshot, true);
+    step.created.forEach(function (mk) {
+      var rg = G.renderGems[mk.id]; if (rg) rg.scale = 0.2;
+    });
+    await tween(300, function (k) {
+      step.created.forEach(function (mk) {
+        var rg = G.renderGems[mk.id];
+        if (rg) rg.scale = 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.18;
+      });
+    });
+    step.created.forEach(function (mk) {
+      var rg = G.renderGems[mk.id]; if (rg) rg.scale = 1;
+    });
+    updateHUD();
+  }
+}
+async function trySwap(ax, ay, bx, by) {
+  if (G.busy || G.screen !== "play" || !G.st) return false;
+  if (ax < 0 || ay < 0 || bx < 0 || by < 0 || ax >= PM.W || ay >= PM.H || bx >= PM.W || by >= PM.H)
+    return false;
+  G.busy = true; G.hint = null; G.selected = null; G.lastAction = performance.now();
+  var a = G.st.board[ay][ax], b = G.st.board[by][bx];
+  var ra = a && G.renderGems[a.id], rb = b && G.renderGems[b.id];
+  Audio2.sfx("swap");
+  if (ra && rb) { ra.tx = bx; ra.ty = by; rb.tx = ax; rb.ty = ay; }
+  await waitMs(170);
+  var res = PM.attemptSwap(G.st, ax, ay, bx, by, G.rng);
+  if (!res.valid) {
+    Audio2.sfx("bad");
+    if (ra && rb) { ra.tx = ax; ra.ty = ay; rb.tx = bx; rb.ty = by; }
+    await waitMs(170);
+    G.busy = false; G.lastAction = performance.now();
+    return false;
+  }
+  updateHUD();
+  await animateSteps(res.steps);
+  syncRender(G.st.board, false);
+  G.jellyView = PM.cloneJelly(G.st.jelly);
+  if (res.shuffled) { toast("No moves left — free shuffle! ⇄", 2000); Audio2.sfx("special"); }
+  updateHUD();
+  G.busy = false; G.lastAction = performance.now();
+  if (PM.goalMet(G.st)) onWin();
+  else if (G.st.movesLeft <= 0) onFail();
+  return true;
+}
+function onWin() {
+  G.screen = "win"; CG.gameplayStop();
+  var stars = PM.starsFor(G.st);
+  var pearls = G.def.pearls + (stars - 1) * 5 + Math.min(15, G.st.movesLeft);
+  var extra = "";
+  if (G.mode === "daily") {
+    var today = todayStr();
+    if (save.dailyLast !== today) {
+      var yesterday = todayStr(new Date(Date.now() - 86400000));
+      save.dailyStreak = save.dailyLast === yesterday ? save.dailyStreak + 1 : 1;
+      save.dailyLast = today;
+      save.pearls += pearls;
+      extra = " Daily streak: " + save.dailyStreak + " 🔥";
+    } else { pearls = 0; extra = " (daily reward already claimed today)"; }
+  } else {
+    var prev = save.stars[G.level] || 0;
+    if (stars > prev) save.stars[G.level] = stars;
+    if (G.level >= save.level) save.level = G.level + 1;
+    save.pearls += pearls;
+  }
+  persist(); updateHUD();
+  $("winTitle").textContent = G.mode === "daily" ? "Daily Complete!" : "Level " + G.level + " Complete!";
+  $("winStars").innerHTML = "★★★".split("").map(function (s, i) {
+    return i < stars ? s : '<span class="dim">★</span>'; }).join("");
+  $("winInfo").textContent = "Score " + G.st.score + " · " + G.st.movesLeft +
+    " moves to spare · +" + pearls + " pearls ○" + extra;
+  $("nextBtn").textContent = G.mode === "daily" ? "▶ Play Level " + save.level
+    : "Next Level " + (G.level + 1) + " ▶";
+  showOv("winOv");
+  Audio2.sfx("win"); Audio2.sfx("coin");
+  confettiBurst();
+}
+function onFail() {
+  G.screen = "fail"; CG.gameplayStop();
+  var d = G.def;
+  $("failInfo").textContent = "Out of moves! " + (d.kind === 0
+    ? "You collected " + G.st.collected + " of " + d.amount + " " + COLORS[d.goalColor].name + " gems."
+    : d.kind === 1 ? G.st.jellyLeft + " jelly still to clear."
+    : "You scored " + G.st.score + " of " + d.amount + ".") +
+    " No lives lost — retry is always free.";
+  showOv("failOv");
+  Audio2.sfx("fail");
+}
+function pauseGame() {
+  if (G.screen !== "play") return;
+  G.screen = "pause"; CG.gameplayStop();
+  $("pauseInfo").textContent = goalText() + " · " + G.st.movesLeft + " moves left · score " + G.st.score;
+  showOv("pauseOv");
+}
+function resumeGame() {
+  if (G.screen !== "pause") return;
+  G.screen = "play"; G.lastAction = performance.now();
+  hideOvs(); CG.gameplayStart();
+}
+function adThen(kind, grant) {
+  Audio2.duck(true);
+  CG.requestAd(kind, {
+    onStart: function () { Audio2.duck(true); },
+    onEnd: function () { Audio2.duck(false); }
+  }, function (granted) {
+    Audio2.duck(false);
+    grant(granted);
+  });
+}
+
+/* ---------- level map + reef shop ---------- */
+function openMap() {
+  var grid = $("mapGrid"); grid.innerHTML = "";
+  var totalStars = Object.keys(save.stars).reduce(function (a, k) { return a + save.stars[k]; }, 0);
+  $("mapInfo").textContent = "★ " + totalStars + " stars · ○ " + save.pearls + " pearls";
+  var maxShow = Math.max(20, save.level + 4);
+  for (var n = 1; n <= maxShow; n++) {
+    (function (n) {
+      var btn = document.createElement("button");
+      btn.className = "mapCell";
+      var st = save.stars[n] || 0;
+      btn.innerHTML = n + "<small>" + (st ? "★★★".slice(0, st) : "·") + "</small>";
+      btn.disabled = n > save.level;
+      btn.addEventListener("click", function () { Audio2.ensure(); startLevel(n, "level"); });
+      grid.appendChild(btn);
+    })(n);
+  }
+  showOv("mapOv");
+}
+function openReef() {
+  $("reefInfo").textContent = "○ " + save.pearls + " pearls · " +
+    save.decos.length + "/" + DECOS.length + " decorations";
+  var list = $("decoList"); list.innerHTML = "";
+  DECOS.forEach(function (deco, idx) {
+    var owned = save.decos.indexOf(idx) >= 0;
+    var row = document.createElement("div"); row.className = "decoRow";
+    var nm = document.createElement("span"); nm.className = "nm";
+    nm.textContent = deco.name;
+    row.appendChild(nm);
+    if (owned) {
+      var o = document.createElement("span"); o.className = "owned";
+      o.textContent = "✓ In your reef"; row.appendChild(o);
+    } else {
+      var pr = document.createElement("span"); pr.className = "pr";
+      pr.textContent = "○ " + deco.cost; row.appendChild(pr);
+      var btn = document.createElement("button");
+      btn.textContent = "Buy";
+      btn.disabled = save.pearls < deco.cost;
+      btn.addEventListener("click", function () { buyDeco(idx); });
+      row.appendChild(btn);
+    }
+    list.appendChild(row);
+  });
+  showOv("reefOv");
+}
+function buyDeco(idx) {
+  var deco = DECOS[idx];
+  if (!deco || save.decos.indexOf(idx) >= 0 || save.pearls < deco.cost) return false;
+  save.pearls -= deco.cost;
+  save.decos.push(idx);
+  persist(); updateHUD(); Audio2.sfx("coin");
+  toast(deco.name + " added to your reef! ✿");
+  openReef();
+  return true;
+}
+
+/* ---------- input: drag/swipe + tap-tap ---------- */
+function cellFromEvent(e) {
+  var rect = cv.getBoundingClientRect();
+  var x = Math.floor((e.clientX - rect.left) / rect.width * PM.W);
+  var y = Math.floor((e.clientY - rect.top) / rect.height * PM.H);
+  if (x < 0 || y < 0 || x >= PM.W || y >= PM.H) return null;
+  return { x: x, y: y };
+}
+cv.addEventListener("pointerdown", function (e) {
+  Audio2.ensure(); Audio2.refresh();
+  if (G.screen !== "play" || G.busy) return;
+  var cell = cellFromEvent(e); if (!cell) return;
+  G.drag = { x: cell.x, y: cell.y, px: e.clientX, py: e.clientY, moved: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+});
+cv.addEventListener("pointermove", function (e) {
+  if (!G.drag || G.drag.moved || G.busy || G.screen !== "play") return;
+  var dx = e.clientX - G.drag.px, dy = e.clientY - G.drag.py;
+  var thresh = Math.max(18, view.cell * 0.32);
+  if (Math.abs(dx) < thresh && Math.abs(dy) < thresh) return;
+  G.drag.moved = true;
+  var dir = Math.abs(dx) > Math.abs(dy)
+    ? { x: dx > 0 ? 1 : -1, y: 0 } : { x: 0, y: dy > 0 ? 1 : -1 };
+  trySwap(G.drag.x, G.drag.y, G.drag.x + dir.x, G.drag.y + dir.y);
+});
+cv.addEventListener("pointerup", function (e) {
+  if (!G.drag) return;
+  var wasDrag = G.drag.moved; G.drag = null;
+  if (wasDrag || G.busy || G.screen !== "play") return;
+  var cell = cellFromEvent(e); if (!cell) return;
+  G.lastAction = performance.now(); G.hint = null;
+  if (G.selected && Math.abs(G.selected.x - cell.x) + Math.abs(G.selected.y - cell.y) === 1) {
+    var s = G.selected; G.selected = null;
+    trySwap(s.x, s.y, cell.x, cell.y);
+  } else if (G.selected && G.selected.x === cell.x && G.selected.y === cell.y) {
+    G.selected = null;
+  } else {
+    G.selected = cell; Audio2.sfx("select");
+  }
+});
+cv.addEventListener("pointercancel", function () { G.drag = null; });
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    if (G.screen === "play") pauseGame();
+    else if (G.screen === "pause") resumeGame();
+  }
+});
+document.addEventListener("visibilitychange", function () {
+  Audio2.refresh();   /* music pauses when tab hidden, resumes on return */
+});
+
+/* ---------- buttons ---------- */
+function on(id, fn) { $(id).addEventListener("click", function () {
+  Audio2.ensure(); Audio2.refresh(); fn(); }); }
+on("playBtn", function () { startLevel(save.level, "level"); });
+on("dailyBtn", function () { startLevel(0, "daily"); });
+on("howBtn", function () { showOv("howOv"); });
+on("howClose", function () { showOv(G.screen === "title" ? "titleOv" : null); });
+on("mapBtn", openMap);
+on("mapClose", function () { showOv("titleOv"); });
+on("reefBtn", openReef);
+on("reefClose", function () { showOv("titleOv"); drawReefStrip(performance.now()); });
+on("pauseBtn", function () { if (G.screen === "play") pauseGame(); });
+on("resumeBtn", resumeGame);
+on("restartBtn", function () { startLevel(G.level, G.mode); });
+on("quitBtn", toMenu);
+on("shuffleBtn", function () {
+  /* rewarded shuffle (free locally without SDK); board guaranteed playable */
+  adThen("rewarded", function (granted) {
+    if (granted && G.st) {
+      PM.shuffleBoard(G.st.board, G.rng, G.def.colors);
+      syncRender(G.st.board, false);
+      toast("Board shuffled! ⇄");
+    }
+    resumeGame();
+  });
+});
+on("nextBtn", function () {
+  var next = G.mode === "daily" ? save.level : G.level + 1;
+  adThen("midgame", function () { startLevel(next, "level"); });
+});
+on("winMenuBtn", toMenu);
+on("failMenuBtn", toMenu);
+on("retryBtn", function () { startLevel(G.level, G.mode); });
+on("plus5Btn", function () {
+  adThen("rewarded", function (granted) {
+    if (granted && G.st) {
+      G.st.movesLeft += 5;
+      G.screen = "play"; hideOvs(); updateHUD();
+      CG.gameplayStart();
+      toast("+5 moves — you can do it! ✿");
+      G.lastAction = performance.now();
+    }
+  });
+});
+on("musicBtn", function () { save.music = !save.music; persist(); updateHUD(); Audio2.refresh(); });
+on("sfxBtn", function () { save.sfx = !save.sfx; persist(); updateHUD(); if (save.sfx) Audio2.sfx("select"); });
+
+/* ---------- boot ---------- */
+loadSave();
+resize();
+updateHUD();
+showOv("titleOv");
+drawReefStrip(performance.now());
+/* a pretty demo board behind the title */
+G.def = PM.levelDef(save.level);
+G.rng = PM.mulberry(1234567);
+G.st = PM.newState(G.def, G.rng);
+G.jellyStart = G.st.jellyLeft;
+G.jellyView = PM.cloneJelly(G.st.jelly);
+syncRender(G.st.board, false);
+CG.init(function () {
+  /* SDK ready: if local save is empty, adopt SDK-mirrored progress */
+  try {
+    var raw = CG.dataGet(SAVE_KEY);
+    if (raw && save.level === 1 && save.pearls === 0 && !Object.keys(save.stars).length) {
+      var s = JSON.parse(raw), d = defaultSave();
+      for (var k in d) if (s[k] !== undefined) d[k] = s[k];
+      save = d; updateHUD();
+    }
+  } catch (e) { /* ignore */ }
+});
+requestAnimationFrame(loop);
+
+/* Test hooks (harmless in production; used by tests/ smoke suite). */
+window.__pearlMatch = {
+  PM: PM, CG: CG, DECOS: DECOS, COLORS: COLORS,
+  getState: function () {
+    return { screen: G.screen, mode: G.mode, level: G.level, busy: G.busy,
+      movesLeft: G.st ? G.st.movesLeft : null, score: G.st ? G.st.score : null,
+      collected: G.st ? G.st.collected : null, jellyLeft: G.st ? G.st.jellyLeft : null,
+      goalMet: G.st ? PM.goalMet(G.st) : false,
+      save: JSON.parse(JSON.stringify(save)) };
+  },
+  startLevel: startLevel, trySwap: trySwap, pauseGame: pauseGame,
+  resumeGame: resumeGame, toMenu: toMenu, buyDeco: buyDeco,
+  openMap: openMap, openReef: openReef, resize: resize,
+  board: function () { return G.st ? G.st.board : null; },
+  st: function () { return G.st; },
+  setMoves: function (n) { if (G.st) { G.st.movesLeft = n; updateHUD(); } },
+  forceWinCheck: function () {
+    if (G.st && PM.goalMet(G.st)) { onWin(); return true; } return false;
+  },
+  view: view
+};
+</script>
+</body>
+</html>

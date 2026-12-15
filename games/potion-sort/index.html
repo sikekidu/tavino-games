@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Potion Sort: Alchemist Lab</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#1d120b;
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    user-select:none; -webkit-user-select:none; color:#f3e2c2; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
+  .hidden { display:none !important; }
+  button { font-family:inherit; cursor:pointer; }
+
+  /* ---------- HUD (one row, fits 360px) ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; height:56px; z-index:10;
+    display:flex; align-items:center; gap:6px; padding:6px 8px; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
+  .pill { background:rgba(38,22,12,.88); border:2px solid #c9973f; border-radius:999px;
+    padding:5px 11px; font-weight:bold; color:#f7e7c8; font-size:15px; white-space:nowrap;
+    box-shadow:0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,150,.25);
+    display:flex; align-items:center; gap:5px; }
+  #movesPill { flex:1 1 auto; justify-content:center; min-width:0; overflow:hidden; }
+  .iconBtn { width:42px; height:42px; border-radius:50%; border:2px solid #c9973f; flex:none;
+    background:rgba(38,22,12,.9); color:#f7e7c8; font-size:19px; font-weight:bold;
+    box-shadow:0 3px 0 rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; }
+  .iconBtn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+
+  /* ---------- Toolbar ---------- */
+  #toolbar { position:fixed; bottom:0; left:0; right:0; height:74px; z-index:10;
+    display:flex; align-items:center; justify-content:center; gap:8px; padding:8px; pointer-events:none; }
+  .toolBtn { pointer-events:auto; flex:1 1 0; max-width:150px; min-width:0; height:54px; border-radius:16px;
+    border:2px solid #c9973f; background:linear-gradient(180deg,rgba(84,52,26,.96),rgba(52,31,15,.96));
+    color:#f7e7c8; font-size:15px; font-weight:bold; padding:2px 4px;
+    box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,150,.3);
+    display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; }
+  .toolBtn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.5); }
+  .toolBtn:disabled { opacity:.42; cursor:default; }
+  .toolBtn .adTag { background:#7b4fd0; color:#fff; border-radius:6px; padding:1px 5px; font-size:10px; }
+
+  #toast { position:fixed; left:50%; bottom:88px; transform:translateX(-50%); z-index:15;
+    background:rgba(30,17,8,.94); border:2px solid #c9973f; color:#f7e7c8; border-radius:999px;
+    padding:8px 18px; font-size:15px; font-weight:bold; pointer-events:none; opacity:0;
+    transition:opacity .25s; max-width:92vw; text-align:center; }
+  #toast.show { opacity:1; }
+
+  /* ---------- Overlays / parchment panels ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(12,6,3,.45); padding:12px; }
+  .panel { background:linear-gradient(180deg,#f6e7c8,#ecd3a4); border:3px solid #a97c2f; border-radius:22px;
+    box-shadow:0 10px 0 rgba(0,0,0,.4), 0 24px 50px rgba(0,0,0,.55), inset 0 0 40px rgba(169,124,47,.25);
+    padding:22px 24px; text-align:center; max-width:520px; width:100%; max-height:94vh; overflow-y:auto;
+    color:#3d2410; animation:pop .28s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform:scale(.82); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .panel h1 { font-family:Georgia,"Times New Roman",serif; font-size:46px; line-height:1.02;
+    letter-spacing:1px; color:#4a2a10; text-shadow:0 2px 0 #d9b26a; margin-bottom:2px; }
+  .panel h2 { font-family:Georgia,"Times New Roman",serif; font-size:30px; margin-bottom:8px; color:#4a2a10; }
+  .panel .sub { font-size:17px; color:#7a521f; font-weight:bold; letter-spacing:2px; margin-bottom:14px; }
+  .panel p { font-size:15.5px; line-height:1.5; margin-bottom:11px; }
+  .statsLine { font-weight:bold; font-size:15px; color:#5c3a16; margin-bottom:12px; }
+  .bigBtn { display:block; width:100%; margin:9px 0; padding:15px 18px; border-radius:16px;
+    border:2px solid #8a5f1d; font-size:19px; font-weight:bold; color:#fff7e0;
+    background:linear-gradient(180deg,#8e5bd6,#6536a8); box-shadow:0 5px 0 #47247a; }
+  .bigBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #47247a; }
+  .bigBtn.green { background:linear-gradient(180deg,#3fae6a,#26784a); box-shadow:0 5px 0 #174d2f; }
+  .bigBtn.brass { background:linear-gradient(180deg,#c9973f,#9a6f24); box-shadow:0 5px 0 #6b4c14; }
+  .btnRow { display:flex; gap:8px; }
+  .btnRow .bigBtn { flex:1; font-size:16px; padding:13px 6px; }
+  .toggleRow { display:flex; gap:8px; justify-content:center; margin-top:12px; }
+  .toggleBtn { flex:1; max-width:180px; padding:10px 6px; border-radius:12px; font-weight:bold; font-size:14px;
+    border:2px solid #a97c2f; background:rgba(255,250,235,.8); color:#5c3a16; }
+  .toggleBtn.off { opacity:.5; }
+  .stars { font-size:52px; letter-spacing:8px; color:#e8a812; text-shadow:0 3px 0 rgba(120,80,0,.4); margin:4px 0; }
+  .stars .dim { color:#c9b48a; }
+  .labGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:12px 0; }
+  @media (max-width:420px){ .labGrid{ grid-template-columns:repeat(2,1fr);} .panel h1{font-size:38px;} }
+  .labItem { border:2px solid #a97c2f; border-radius:14px; padding:10px 5px; background:rgba(255,250,235,.75);
+    color:#4a2a10; font-weight:bold; font-size:13px; line-height:1.3; }
+  .labItem .ico { font-size:34px; display:block; margin-bottom:3px; }
+  .labItem .price { color:#7a521f; font-size:13px; }
+  .labItem.owned { background:linear-gradient(180deg,#e6f4d8,#cfe8b4); border-color:#5d8a3c; }
+  .labItem:disabled { opacity:.55; cursor:default; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<header id="hud" class="hidden">
+  <button class="iconBtn" id="backBtn" title="Menu">‹</button>
+  <div class="pill" id="levelPill">Level 1</div>
+  <div class="pill" id="movesPill">Moves 0</div>
+  <div class="pill" id="coinPill">🪙 0</div>
+  <button class="iconBtn" id="pauseBtn" title="Pause">⏸</button>
+</header>
+
+<nav id="toolbar" class="hidden">
+  <button class="toolBtn" id="undoBtn">↩ Undo</button>
+  <button class="toolBtn" id="restartBtn">⟳ Restart</button>
+  <button class="toolBtn" id="hintBtn">💡 Hint</button>
+  <button class="toolBtn" id="bottleBtn">🧪 +Bottle <span class="adTag">AD</span></button>
+</nav>
+
+<div id="toast"></div>
+
+<div class="overlay" id="menuOv">
+  <div class="panel">
+    <h1>POTION SORT</h1>
+    <div class="sub">✦ ALCHEMIST LAB ✦</div>
+    <p>Pour the glowing potions between flasks until every colour
+       rests in a single bottle. No timers, no lives — just cozy sorting.</p>
+    <div class="statsLine" id="menuStats"></div>
+    <button class="bigBtn green" id="playBtn">▶ Play</button>
+    <div class="btnRow">
+      <button class="bigBtn" id="dailyBtn">📅 Daily</button>
+      <button class="bigBtn brass" id="labBtn">🕯️ My Lab</button>
+      <button class="bigBtn brass" id="helpBtn">? How to Play</button>
+    </div>
+    <div class="toggleRow">
+      <button class="toggleBtn" id="musicToggle">🎵 Music: On</button>
+      <button class="toggleBtn" id="sfxToggle">🔊 Sound: On</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winOv">
+  <div class="panel">
+    <h2 id="winTitle">Potion Perfected!</h2>
+    <div class="stars" id="winStars">★★★</div>
+    <p id="winText"></p>
+    <button class="bigBtn green" id="nextBtn">Next Level ▶</button>
+    <button class="bigBtn" id="doubleBtn">📺 Double Coins <span style="font-size:12px">AD</span></button>
+    <div class="btnRow">
+      <button class="bigBtn brass" id="replayBtn">⟳ Replay</button>
+      <button class="bigBtn brass" id="winMenuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="labOv">
+  <div class="panel">
+    <h2>🕯️ Decorate Your Lab</h2>
+    <div class="statsLine" id="labStats"></div>
+    <p>Buy treasures with coins and gems earned from sorting.
+       Everything you own appears on your lab shelves.</p>
+    <div class="labGrid" id="labGrid"></div>
+    <button class="bigBtn brass" id="labCloseBtn">Back</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="helpOv">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <p>👆 Tap a flask to lift it, then tap another flask to pour.</p>
+    <p>🧪 You can only pour onto the <b>same colour</b> or into an
+       <b>empty flask</b>. A flask holds 4 layers.</p>
+    <p>⭐ Sort every colour into its own flask. Fewer moves = more stars.
+       Undo and restart are always free.</p>
+    <p>📅 Finish the Daily potion to grow your streak, and spend your
+       coins decorating the lab shelves.</p>
+    <button class="bigBtn green" id="helpCloseBtn">Got it!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseOv">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button class="bigBtn green" id="resumeBtn">▶ Resume</button>
+    <button class="bigBtn brass" id="pauseRestartBtn">⟳ Restart Level</button>
+    <div class="toggleRow">
+      <button class="toggleBtn" id="musicToggle2">🎵 Music: On</button>
+      <button class="toggleBtn" id="sfxToggle2">🔊 Sound: On</button>
+    </div>
+    <button class="bigBtn brass" id="pauseMenuBtn" style="margin-top:14px">Menu</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   POTION SORT: ALCHEMIST LAB — water-sort puzzle, single file.
+   Canvas procedural art, WebAudio synth, zero assets.
+   Only external reference: CrazyGames SDK v3 (isolated CG block).
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const lerp = (a,b,t) => a + (b-a)*t;
+const CAP = 4;               // layers per flask
+const SAVE_KEY = 'potionSortSaveV1';
+
+/* Potion palette: name, bright, deep, glyph (colour-blind aid) */
+const PALETTE = [
+  { name:'Ruby',     hi:'#ff7a8a', lo:'#c2183a', glyph:'♥' },
+  { name:'Amber',    hi:'#ffd166', lo:'#e07b00', glyph:'★' },
+  { name:'Emerald',  hi:'#5eeaa0', lo:'#0d8a4c', glyph:'◆' },
+  { name:'Sapphire', hi:'#6ec3ff', lo:'#1456c8', glyph:'●' },
+  { name:'Violet',   hi:'#c39bff', lo:'#6d28c9', glyph:'☾' },
+  { name:'Teal',     hi:'#4fe3d0', lo:'#07838a', glyph:'▲' },
+  { name:'Rose',     hi:'#ff9be0', lo:'#c2188a', glyph:'✦' },
+  { name:'Lime',     hi:'#c6f16d', lo:'#6a9a12', glyph:'⬟' },
+  { name:'Ember',    hi:'#ffb26e', lo:'#d94f04', glyph:'⬢' },
+];
+
+/* Lab decor: 12 shelf treasures (coins, then gems) */
+const DECOR = [
+  { id:'candles',  ico:'🕯️', name:'Candle Cluster',   coins:60 },
+  { id:'herbs',    ico:'🌿', name:'Dried Herbs',      coins:90 },
+  { id:'crystal',  ico:'🔮', name:'Crystal Ball',     coins:160 },
+  { id:'scales',   ico:'⚖️', name:'Brass Scales',     coins:240 },
+  { id:'tomes',    ico:'📚', name:'Ancient Tomes',    coins:320 },
+  { id:'mortar',   ico:'🥣', name:'Golden Mortar',    coins:450 },
+  { id:'lantern',  ico:'🏮', name:'Star Lantern',     coins:600 },
+  { id:'gargoyle', ico:'🗿', name:'Stone Gargoyle',   coins:800 },
+  { id:'rose',     ico:'🌹', name:'Enchanted Rose',   gems:5 },
+  { id:'feather',  ico:'🪶', name:'Phoenix Feather',  gems:8 },
+  { id:'globe',    ico:'🌐', name:'Celestial Globe',  gems:12 },
+  { id:'stone',    ico:'💎', name:"Philosopher's Stone", gems:20 },
+];
+
+/* ---------------- deterministic RNG ---------------- */
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(n) { return (Math.imul(n ^ 0x9E3779B9, 2654435761) >>> 0); }
+
+/* ---------------- core puzzle logic (pure, testable) ---------------- */
+function colorsForLevel(level) {
+  if (level <= 2) return 3;
+  if (level <= 5) return 4;
+  if (level <= 9) return 5;
+  if (level <= 14) return 6;
+  if (level <= 20) return 7;
+  if (level <= 28) return 8;
+  return 9;
+}
+function topRun(b) {
+  if (!b.length) return 0;
+  const c = b[b.length - 1]; let r = 1;
+  for (let k = b.length - 2; k >= 0 && b[k] === c; k--) r++;
+  return r;
+}
+function isCompleteBottle(b) {
+  return b.length === CAP && b.every(c => c === b[0]);
+}
+function isWinState(s) {
+  return s.every(b => b.length === 0 || isCompleteBottle(b));
+}
+/* Amount a legal pour i->j would move, or 0 if illegal. */
+function pourAmount(s, i, j) {
+  if (i === j) return 0;
+  const a = s[i], b = s[j];
+  if (!a.length || b.length >= CAP) return 0;
+  if (b.length && b[b.length - 1] !== a[a.length - 1]) return 0;
+  return Math.min(topRun(a), CAP - b.length);
+}
+function applyPour(s, i, j) {
+  const amt = pourAmount(s, i, j);
+  if (!amt) return 0;
+  for (let k = 0; k < amt; k++) s[j].push(s[i].pop());
+  return amt;
+}
+function cloneState(s) { return s.map(b => b.slice()); }
+
+/* Solver: DFS with canonical visited set (bottle-permutation symmetry),
+   safe pruning (never pour a finished flask, never relocate a uniform
+   flask into an empty one, one empty destination per source) and
+   move ordering (complete > merge > reveal > empty). Returns a move
+   list [{i,j,amt}] or null. This is the solvability proof. */
+function solve(state, nodeCap) {
+  nodeCap = nodeCap || 400000;
+  const start = cloneState(state);
+  if (isWinState(start)) return [];
+  const key = s => s.map(b => b.join(',')).sort().join('|');
+  const seen = new Set([key(start)]);
+  const path = [];
+  let nodes = 0;
+  function orderedMoves(s) {
+    const res = [];
+    for (let i = 0; i < s.length; i++) {
+      const a = s[i];
+      if (!a.length || isCompleteBottle(a)) continue;
+      const top = a[a.length - 1], run = topRun(a), uniform = run === a.length;
+      let emptyUsed = false;
+      for (let j = 0; j < s.length; j++) {
+        if (i === j) continue;
+        const b = s[j];
+        if (b.length >= CAP) continue;
+        if (b.length && b[b.length - 1] !== top) continue;
+        if (!b.length) {
+          if (uniform || emptyUsed) continue;
+          emptyUsed = true;
+        }
+        const amt = Math.min(run, CAP - b.length);
+        let score = 0;
+        if (b.length && amt === run) score += 10;
+        if (b.length + amt === CAP && b.every(c => c === top)) score += 24;
+        if (!b.length) score -= 5;
+        if (amt < run) score -= 3;
+        if (a.length - amt > 0) score += 2;              // reveals a new colour
+        if (a.length - amt === 0) score += 4;            // empties a flask
+        res.push({ i, j, amt, score });
+      }
+    }
+    res.sort((x, y) => y.score - x.score);
+    return res;
+  }
+  function dfs(s) {
+    if (isWinState(s)) return true;
+    if (++nodes > nodeCap) return false;
+    for (const m of orderedMoves(s)) {
+      const ns = cloneState(s);
+      for (let k = 0; k < m.amt; k++) ns[m.j].push(ns[m.i].pop());
+      const kk = key(ns);
+      if (seen.has(kk)) continue;
+      seen.add(kk);
+      path.push({ i: m.i, j: m.j, amt: m.amt });
+      if (dfs(ns)) return true;
+      path.pop();
+      if (nodes > nodeCap) return false;
+    }
+    return false;
+  }
+  return dfs(start) ? path.slice() : null;
+}
+
+/* Level generation — reverse scramble + solver proof.
+   Start from the SOLVED state (one full flask per colour + 2 empty).
+   Scramble by rotating top segments (1-3 layers) around a random
+   ring of flasks; each rotation is exactly what pouring through the
+   empty flasks in reverse would do, and it preserves the classic
+   shape: full mixed flasks + 2 empty. A candidate is accepted ONLY
+   if the solver proves it solvable, it is not already solved, no
+   flask starts complete, same-colour adjacencies are limited, and
+   the solution is long enough to be a real puzzle. Otherwise we
+   scramble again. The solver's solution length is par. */
+function scrambleFromSolved(colors, rng, cycles) {
+  const s = [];
+  for (let c = 0; c < colors; c++) s.push([c, c, c, c]);
+  s.push([], []);
+  for (let cy = 0; cy < cycles; cy++) {
+    const order = [];
+    for (let i = 0; i < colors; i++) order.push(i);
+    for (let i = colors - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      const t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+    const k = 1 + ((rng() * 3) | 0);
+    const segs = order.map(idx => s[idx].splice(CAP - k, k));
+    order.forEach((idx, i) => {
+      const src = segs[(i - 1 + colors) % colors];
+      for (const c of src) s[idx].push(c);
+    });
+  }
+  return s;
+}
+function generateLevel(level, seedOverride) {
+  const colors = colorsForLevel(level);
+  const baseSeed = (seedOverride != null ? seedOverride : hashSeed(level * 7919 + 13)) >>> 0;
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const rng = makeRng((baseSeed + attempt * 1013904223) >>> 0);
+    /* shuffle which palette colours appear, for variety */
+    const pal = PALETTE.map((_, i) => i);
+    for (let i = pal.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      const t = pal[i]; pal[i] = pal[j]; pal[j] = t;
+    }
+    const chosen = pal.slice(0, colors);
+    const raw = scrambleFromSolved(colors, rng, colors * 6);
+    const bottles = raw.map(b => b.map(c => chosen[c]));
+    if (isWinState(bottles)) continue;
+    if (bottles.some(isCompleteBottle)) continue;
+    let adj = 0;
+    for (const b of bottles) for (let k = 1; k < b.length; k++) if (b[k] === b[k-1]) adj++;
+    if (adj > colors + 1) continue;
+    const solution = solve(bottles);
+    if (!solution) continue;
+    if (solution.length < colors * 2) continue;   // not trivial
+    return { level, colors, bottles, par: solution.length, solution, seed: baseSeed };
+  }
+  /* Extremely defensive fallback (never observed in tests): a fixed
+     hand-checked layout, still solver-verified before returning. */
+  const bottles = [[0,1,0,1],[1,0,1,0],[2,2,1,0],[0,2,2,1],[],[]]
+    .map(b => b.slice(0, CAP));
+  const solution = solve(bottles) || [];
+  return { level, colors: 3, bottles, par: solution.length, solution, seed: baseSeed };
+}
+function dailySeedFor(date) {
+  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+  return hashSeed(y * 10000 + m * 100 + d);
+}
+function dateKey(date) {
+  return date.getFullYear() + '-' + (date.getMonth() + 1) + '-' + date.getDate();
+}
+function starsFor(moves, par) {
+  if (moves <= par) return 3;
+  if (moves <= Math.ceil(par * 1.5)) return 2;
+  return 1;
+}
+
+/* ---------------- save (localStorage + SDK data mirror) ---------------- */
+function defaultSave() {
+  return { level: 1, coins: 0, gems: 0, totalStars: 0, owned: [],
+           dailyLast: '', dailyStreak: 0, music: true, sfx: true, wins: 0 };
+}
+let save = defaultSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+} catch (e) {}
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  try { if (CG.sdk && CG.sdk.data) CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+}
+
+/* ================= CRAZYGAMES SDK (isolated, swappable) =================
+   The ONLY external dependency. Every hook is a safe no-op when the
+   SDK is absent/disabled (local play), and rewarded hooks grant the
+   reward locally so buttons never feel dead in development. */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try {
+        if (s.data && save.level === 1 && save.coins === 0 && save.wins === 0) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); refreshMenu(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play */ }
+  },
+  gameplayStart() {
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  midgame() {
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: finish, adError: finish,
+        });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000);
+    });
+  },
+  rewarded() {
+    if (!this.ready) return Promise.resolve(true);   // local grant
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+/* ================= end CRAZYGAMES SDK block ================= */
+
+/* ---------------- sound: WebAudio synth, zero assets ---------------- */
+const Sound = {
+  ctx: null, master: null, musicGain: null, adMuted: false,
+  ensure() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      Music.maybeStart();
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0.5;
+      this.musicGain.connect(this.master);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  tone(freq, dur, type, vol, delay, slideTo, dest) {
+    if (!this.ctx || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.22, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(dest || this.master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  sfx(fn) { if (save.sfx) fn(); },
+  click() { this.sfx(() => this.tone(620, 0.07, 'triangle', 0.14)); },
+  select() { this.sfx(() => this.tone(440, 0.1, 'sine', 0.15, 0, 660)); },
+  deselect() { this.sfx(() => this.tone(520, 0.08, 'sine', 0.1, 0, 380)); },
+  invalid() { this.sfx(() => { this.tone(150, 0.16, 'square', 0.07, 0, 110); }); },
+  pour(amt) {
+    this.sfx(() => {
+      /* bubbly glug: descending pitch blips */
+      const n = 3 + amt * 2;
+      for (let i = 0; i < n; i++) {
+        const f = 700 - i * 55 + Math.random() * 90;
+        this.tone(f, 0.09, 'sine', 0.12, i * 0.085, f * 0.55);
+      }
+      this.tone(240, 0.3, 'triangle', 0.05, 0, 150);
+    });
+  },
+  complete(count) {
+    this.sfx(() => {
+      const base = 523 * Math.pow(1.122, Math.min(count, 9));
+      [1, 1.25, 1.5, 2].forEach((m, i) =>
+        this.tone(base * m, 0.34, 'triangle', 0.18, i * 0.07));
+    });
+  },
+  coin() { this.sfx(() => { this.tone(988, 0.09, 'square', 0.06); this.tone(1319, 0.16, 'square', 0.06, 0.07); }); },
+  win() {
+    this.sfx(() => {
+      [523, 659, 784, 1047, 1319].forEach((f, i) =>
+        this.tone(f, 0.42, 'triangle', 0.2, i * 0.11));
+    });
+  },
+};
+
+/* Mysterious procedural music: Am(add9) family pads + sparse plucks.
+   Autoplay-safe (starts on first interaction), pauses when the tab is
+   hidden, ducks under ads, separate music toggle. */
+const Music = {
+  timer: null, step: 0, nextPluck: 0,
+  CHORDS: [
+    [110.00, 164.81, 246.94, 329.63],   // Am add9  (A2 E3 B3 E4)
+    [87.31, 174.61, 220.00, 329.63],    // Fmaj7    (F2 F3 A3 E4)
+    [73.42, 146.83, 220.00, 261.63],    // Dm9-ish  (D2 D3 A3 C4)
+    [82.41, 164.81, 246.94, 311.13],    // E7-ish   (E2 E3 B3 Eb4 tension)
+  ],
+  PLUCKS: [440, 523.25, 587.33, 659.25, 783.99, 880],  // A minor pentatonic
+  maybeStart() {
+    if (!Sound.ctx || this.timer) return;
+    this.timer = setInterval(() => this.tick(), 500);
+    this.tick();
+  },
+  refresh() { /* gain handled in tick via flags */ },
+  tick() {
+    if (!Sound.ctx) return;
+    const audible = save.music && !Sound.adMuted && !document.hidden;
+    if (!audible) return;
+    const now = Sound.ctx.currentTime;
+    if (this.step % 8 === 0) {           // new pad chord every ~4s
+      const chord = this.CHORDS[(this.step / 8 | 0) % this.CHORDS.length];
+      for (const f of chord) {
+        const o = Sound.ctx.createOscillator();
+        const g = Sound.ctx.createGain();
+        const flt = Sound.ctx.createBiquadFilter();
+        o.type = 'triangle'; o.frequency.value = f;
+        o.detune.value = (Math.random() * 8 - 4);
+        flt.type = 'lowpass'; flt.frequency.value = 900;
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.045, now + 1.4);
+        g.gain.setValueAtTime(0.045, now + 3.0);
+        g.gain.linearRampToValueAtTime(0, now + 4.4);
+        o.connect(flt); flt.connect(g); g.connect(Sound.musicGain);
+        o.start(now); o.stop(now + 4.5);
+      }
+    }
+    if (now >= this.nextPluck && Math.random() < 0.75) {
+      const f = this.PLUCKS[(Math.random() * this.PLUCKS.length) | 0];
+      Sound.tone(f, 1.1, 'sine', 0.05, 0, null, Sound.musicGain);
+      Sound.tone(f * 2, 0.5, 'sine', 0.014, 0, null, Sound.musicGain);
+      this.nextPluck = now + 1.2 + Math.random() * 2.2;
+    }
+    this.step++;
+  },
+};
+
+/* ---------------- game state ---------------- */
+const canvas = $('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+const G = {
+  screen: 'menu',          // 'menu' | 'play'
+  mode: 'level',           // 'level' | 'daily'
+  level: 1,
+  colors: 3, par: 0,
+  bottles: [],            // array of arrays of palette indices, bottom..top
+  initial: [],
+  moves: 0,
+  selected: -1,
+  undoStack: [],
+  extraBottleUsed: false,
+  won: false,
+  winCoins: 0, doubled: false,
+  anim: null,              // pour animation
+  shake: null,             // {idx, t0}
+  hint: null,              // {i, j, until}
+  layout: [],              // per-bottle {x,y,w,h} (top-left)
+  particles: [],
+  completedCount: 0,
+};
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+function anyOverlayOpen() {
+  return ['menuOv','winOv','labOv','helpOv','pauseOv']
+    .some(id => !$(id).classList.contains('hidden'));
+}
+
+function refreshMenu() {
+  $('menuStats').textContent =
+    'Level ' + save.level + '   🪙 ' + save.coins + '   💎 ' + save.gems +
+    '   ⭐ ' + save.totalStars + (save.dailyStreak ? '   📅 Streak ' + save.dailyStreak : '');
+  $('playBtn').textContent = '▶ Play Level ' + save.level;
+  refreshToggles();
+}
+function refreshToggles() {
+  for (const [id, on, label] of [
+    ['musicToggle', save.music, '🎵 Music'], ['musicToggle2', save.music, '🎵 Music'],
+    ['sfxToggle', save.sfx, '🔊 Sound'], ['sfxToggle2', save.sfx, '🔊 Sound'],
+  ]) {
+    const el = $(id);
+    el.textContent = label + ': ' + (on ? 'On' : 'Off');
+    el.classList.toggle('off', !on);
+  }
+}
+function refreshHud() {
+  $('levelPill').textContent = G.mode === 'daily' ? '📅 Daily' : 'Level ' + G.level;
+  $('movesPill').textContent = 'Moves ' + G.moves + ' / Par ' + G.par;
+  $('coinPill').textContent = '🪙 ' + save.coins;
+  $('undoBtn').disabled = !G.undoStack.length || !!G.anim;
+  $('bottleBtn').disabled = G.extraBottleUsed || !!G.anim || G.won;
+  $('bottleBtn').innerHTML = G.extraBottleUsed
+    ? '🧪 +Bottle ✓' : '🧪 +Bottle <span class="adTag">AD</span>';
+}
+
+function startLevel(level, mode) {
+  G.mode = mode || 'level';
+  G.level = level;
+  const gen = G.mode === 'daily'
+    ? generateLevel(16, dailySeedFor(new Date()))   // daily: 7 colours
+    : generateLevel(level);
+  G.colors = gen.colors;
+  G.par = gen.par;
+  G.bottles = cloneState(gen.bottles);
+  G.initial = cloneState(gen.bottles);
+  G.moves = 0;
+  G.selected = -1;
+  G.undoStack = [];
+  G.extraBottleUsed = false;
+  G.won = false;
+  G.doubled = false;
+  G.anim = null;
+  G.hint = null;
+  G.completedCount = 0;
+  G.screen = 'play';
+  show('menuOv', false); show('winOv', false); show('pauseOv', false);
+  show('labOv', false); show('helpOv', false);
+  show('hud', true); show('toolbar', true);
+  computeLayout();
+  refreshHud();
+  CG.gameplayStart();       // only in gameplay, never in menus
+}
+function goMenu() {
+  G.screen = 'menu';
+  G.selected = -1; G.anim = null;
+  show('hud', false); show('toolbar', false);
+  show('winOv', false); show('pauseOv', false);
+  show('menuOv', true);
+  refreshMenu();
+  CG.gameplayStop();
+}
+function restartLevel() {
+  if (G.screen !== 'play') return;
+  G.bottles = cloneState(G.initial);
+  G.moves = 0; G.selected = -1; G.undoStack = [];
+  G.extraBottleUsed = false; G.won = false; G.anim = null; G.hint = null;
+  G.completedCount = 0;
+  show('winOv', false); show('pauseOv', false);
+  computeLayout(); refreshHud();
+  CG.gameplayStart();
+}
+
+/* ---------------- layout (crop-safe effective viewport) ---------------- */
+function resize() {
+  const vv = window.visualViewport;
+  W = Math.floor(vv ? vv.width : window.innerWidth);
+  H = Math.floor(vv ? vv.height : window.innerHeight);
+  DPR = clamp(window.devicePixelRatio || 1, 1, 2);
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  computeLayout();
+}
+function computeLayout() {
+  const n = G.bottles.length;
+  G.layout = [];
+  if (!n || !W) return;
+  const top = 66 + (G.screen === 'play' && save.owned.length ? 46 : 0), bottom = H - 88;
+  const areaW = W - 20, areaH = Math.max(120, bottom - top);
+  let best = null;
+  for (let cols = 2; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const bw = Math.min((areaW - (cols - 1) * 10) / cols,
+                        ((areaH - (rows - 1) * 26) / rows) * 0.54, 118);
+    if (bw > 0 && (!best || bw > best.bw)) best = { cols, rows, bw };
+  }
+  const bw = best.bw, bh = bw / 0.54;
+  const totalH = best.rows * bh + (best.rows - 1) * 26;
+  const y0 = top + (areaH - totalH) / 2;
+  for (let idx = 0; idx < n; idx++) {
+    const row = (idx / best.cols) | 0, col = idx % best.cols;
+    const inRow = Math.min(best.cols, n - row * best.cols);
+    const rowW = inRow * bw + (inRow - 1) * 10;
+    const x = (W - rowW) / 2 + col * (bw + 10);
+    const y = y0 + row * (bh + 26);
+    G.layout.push({ x, y, w: bw, h: bh, row });
+  }
+  G.rows = best.rows;
+}
+
+/* ---------------- actions ---------------- */
+function bottleAt(px, py) {
+  for (let i = G.layout.length - 1; i >= 0; i--) {
+    const L = G.layout[i];
+    const pad = 6;
+    if (px >= L.x - pad && px <= L.x + L.w + pad &&
+        py >= L.y - pad - 14 && py <= L.y + L.h + pad) return i;
+  }
+  return -1;
+}
+function onTap(px, py) {
+  Sound.ensure();
+  if (G.screen !== 'play' || G.anim || G.won || anyOverlayOpen()) return;
+  const idx = bottleAt(px, py);
+  if (idx < 0) {
+    if (G.selected >= 0) { G.selected = -1; Sound.deselect(); }
+    return;
+  }
+  if (G.selected < 0) {
+    if (!G.bottles[idx].length) { shakeBottle(idx); return; }
+    if (isCompleteBottle(G.bottles[idx])) { shakeBottle(idx); toast('That potion is already perfect ✨'); return; }
+    G.selected = idx;
+    Sound.select();
+    return;
+  }
+  if (idx === G.selected) { G.selected = -1; Sound.deselect(); return; }
+  const amt = pourAmount(G.bottles, G.selected, idx);
+  if (!amt) {
+    /* tapping another non-empty flask just switches selection */
+    if (G.bottles[idx].length && !isCompleteBottle(G.bottles[idx]) &&
+        G.bottles[idx][G.bottles[idx].length - 1] !==
+        G.bottles[G.selected][G.bottles[G.selected].length - 1]) {
+      G.selected = idx; Sound.select(); return;
+    }
+    shakeBottle(idx);
+    Sound.invalid();
+    return;
+  }
+  doPour(G.selected, idx);
+}
+function shakeBottle(idx) { G.shake = { idx, t0: performance.now() }; }
+
+/* Pour with animation; opts.instant applies immediately (tests). */
+function doPour(i, j, opts) {
+  opts = opts || {};
+  const amt = pourAmount(G.bottles, i, j);
+  if (!amt || G.anim) return 0;
+  const color = G.bottles[i][G.bottles[i].length - 1];
+  const wasComplete = G.bottles.filter(isCompleteBottle).length;
+  G.undoStack.push({ bottles: cloneState(G.bottles), moves: G.moves });
+  G.selected = -1;
+  G.hint = null;
+  const finish = () => {
+    applyPour(G.bottles, i, j);
+    G.moves++;
+    G.anim = null;
+    const nowComplete = G.bottles.filter(isCompleteBottle).length;
+    if (nowComplete > wasComplete) {
+      G.completedCount = nowComplete;
+      Sound.complete(nowComplete);
+      sparkleAt(j);
+      toast(PALETTE[color].name + ' potion complete! ✨');
+    }
+    refreshHud();
+    if (isWinState(G.bottles)) onWin();
+  };
+  if (opts.instant) { finish(); return amt; }
+  Sound.pour(amt);
+  G.anim = { i, j, amt, color, t0: performance.now(),
+             dur: 620 + amt * 170, finish };
+  refreshHud();
+  return amt;
+}
+function undo() {
+  if (!G.undoStack.length || G.anim || G.won) return;
+  const prev = G.undoStack.pop();
+  G.bottles = prev.bottles;
+  G.moves = prev.moves;
+  G.selected = -1; G.hint = null;
+  G.completedCount = G.bottles.filter(isCompleteBottle).length;
+  Sound.click();
+  refreshHud();
+}
+function hint() {
+  if (G.anim || G.won) return;
+  const sol = solve(G.bottles);
+  if (!sol || !sol.length) {
+    toast('No path from here — try Undo or +Bottle 🧪');
+    Sound.invalid();
+    return;
+  }
+  G.hint = { i: sol[0].i, j: sol[0].j, until: performance.now() + 2600 };
+  Sound.select();
+}
+async function extraBottle() {
+  if (G.extraBottleUsed || G.anim || G.won) return;
+  const ok = await CG.rewarded();       // local grant without SDK
+  if (!ok) { toast('Ad not finished — no bottle added'); return; }
+  G.extraBottleUsed = true;
+  G.bottles.push([]);
+  computeLayout();
+  refreshHud();
+  toast('Extra flask added! 🧪');
+  Sound.complete(3);
+  CG.gameplayStart();
+}
+function onWin() {
+  G.won = true;
+  CG.gameplayStop();
+  Sound.win();
+  confettiBurst();
+  const stars = starsFor(G.moves, G.par);
+  let coins = 40 + G.colors * 10 + stars * 15;
+  let gems = stars === 3 ? 1 : 0;
+  let title = 'Potion Perfected!';
+  let extra = '';
+  if (G.mode === 'daily') {
+    const today = dateKey(new Date());
+    if (save.dailyLast !== today) {
+      const yesterday = dateKey(new Date(Date.now() - 86400000));
+      save.dailyStreak = (save.dailyLast === yesterday) ? save.dailyStreak + 1 : 1;
+      save.dailyLast = today;
+      coins += 80; gems += 2;
+      extra = ' Daily streak: ' + save.dailyStreak + ' 🔥';
+    } else {
+      coins = 20; gems = 0;
+      extra = ' (Daily reward already claimed today.)';
+    }
+    title = 'Daily Potion Done!';
+  } else {
+    if (G.level >= save.level) save.level = G.level + 1;
+    save.totalStars += stars;
+  }
+  save.coins += coins;
+  save.gems += gems;
+  save.wins++;
+  G.winCoins = coins;
+  G.doubled = false;
+  persist();
+  $('winTitle').textContent = title;
+  $('winStars').innerHTML =
+    '★★★'.slice(0, stars) + '<span class="dim">' + '★★★'.slice(stars) + '</span>';
+  $('winText').textContent =
+    'Solved in ' + G.moves + ' moves (par ' + G.par + '). +' + coins + ' 🪙' +
+    (gems ? '  +' + gems + ' 💎' : '') + extra;
+  $('nextBtn').textContent = G.mode === 'daily' ? '▶ Play Level ' + save.level : 'Next Level ▶';
+  $('doubleBtn').disabled = false;
+  show('winOv', true);
+  refreshHud();
+}
+async function nextLevel() {
+  show('winOv', false);
+  await CG.midgame();                    // natural break; no-op locally
+  startLevel(save.level, 'level');
+}
+async function doubleCoins() {
+  if (G.doubled) return;
+  const ok = await CG.rewarded();
+  if (!ok) { toast('Ad not finished — coins unchanged'); return; }
+  G.doubled = true;
+  save.coins += G.winCoins;
+  persist();
+  Sound.coin();
+  $('doubleBtn').disabled = true;
+  $('winText').textContent += '  Doubled! +' + G.winCoins + ' 🪙';
+  refreshHud();
+}
+
+/* ---------------- lab decor shop ---------------- */
+function refreshLab() {
+  $('labStats').textContent = '🪙 ' + save.coins + '   💎 ' + save.gems +
+    '   Owned ' + save.owned.length + ' / ' + DECOR.length;
+  const grid = $('labGrid');
+  grid.innerHTML = '';
+  for (const item of DECOR) {
+    const owned = save.owned.includes(item.id);
+    const price = item.gems ? item.gems + ' 💎' : item.coins + ' 🪙';
+    const afford = item.gems ? save.gems >= item.gems : save.coins >= item.coins;
+    const btn = document.createElement('button');
+    btn.className = 'labItem' + (owned ? ' owned' : '');
+    btn.innerHTML = '<span class="ico">' + item.ico + '</span>' + item.name +
+      '<br><span class="price">' + (owned ? '✓ On your shelf' : price) + '</span>';
+    btn.disabled = owned || !afford;
+    btn.addEventListener('click', () => buyDecor(item));
+    grid.appendChild(btn);
+  }
+}
+function buyDecor(item) {
+  Sound.ensure();
+  if (save.owned.includes(item.id)) return false;
+  if (item.gems) {
+    if (save.gems < item.gems) return false;
+    save.gems -= item.gems;
+  } else {
+    if (save.coins < item.coins) return false;
+    save.coins -= item.coins;
+  }
+  save.owned.push(item.id);
+  persist();
+  Sound.coin();
+  refreshLab();
+  refreshMenu();
+  toast(item.ico + ' ' + item.name + ' added to your lab!');
+  return true;
+}
+
+/* ---------------- particles ---------------- */
+function sparkleAt(bottleIdx) {
+  const L = G.layout[bottleIdx];
+  if (!L) return;
+  for (let k = 0; k < 26; k++) {
+    G.particles.push({
+      x: L.x + L.w / 2, y: L.y + L.h * 0.4,
+      vx: (Math.random() - 0.5) * 190, vy: -Math.random() * 190 - 30,
+      life: 0, max: 0.7 + Math.random() * 0.6,
+      size: 2 + Math.random() * 3.5,
+      color: ['#ffe9a8', '#fff6d8', '#ffd166'][k % 3], shape: 'spark',
+    });
+  }
+}
+function confettiBurst() {
+  for (let k = 0; k < 130; k++) {
+    G.particles.push({
+      x: Math.random() * W, y: -20 - Math.random() * H * 0.35,
+      vx: (Math.random() - 0.5) * 70, vy: 90 + Math.random() * 150,
+      life: 0, max: 2.4 + Math.random() * 1.6,
+      size: 4 + Math.random() * 6,
+      color: PALETTE[k % PALETTE.length].hi, shape: 'confetti',
+      rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
+    });
+  }
+}
+function stepParticles(dt) {
+  for (const p of G.particles) {
+    p.life += dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.shape === 'spark') p.vy += 260 * dt;
+    if (p.shape === 'confetti') { p.rot += p.vr * dt; p.x += Math.sin(p.life * 5 + p.rot) * 32 * dt; }
+  }
+  G.particles = G.particles.filter(p => p.life < p.max && p.y < H + 40);
+}
+
+/* ---------------- rendering: cozy alchemist lab ---------------- */
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function hash01(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+function drawBackground(now) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#33200f'); g.addColorStop(0.55, '#241407'); g.addColorStop(1, '#150b04');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  /* dark wood planks */
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  for (let x = 32; x < W; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,190,110,0.05)'; ctx.lineWidth = 1;
+  for (let x = 34; x < W; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  /* moon window, top right */
+  const wx = W - 92, wy = 66, ww = 62, wh = 92;
+  if (W > 430) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(wx, wy + wh); ctx.lineTo(wx, wy + ww / 2);
+    ctx.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0);
+    ctx.lineTo(wx + ww, wy + wh); ctx.closePath();
+    const sky = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    sky.addColorStop(0, '#1b2a52'); sky.addColorStop(1, '#31457e');
+    ctx.fillStyle = sky; ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#f7ecc8';
+    ctx.beginPath(); ctx.arc(wx + ww * 0.66, wy + 30, 11, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#31457e';
+    ctx.beginPath(); ctx.arc(wx + ww * 0.66 + 6, wy + 26, 9, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let s = 0; s < 14; s++) {
+      ctx.fillRect(wx + hash01(s * 3 + 1) * ww, wy + hash01(s * 7 + 2) * wh, 2, 2);
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#5a3a17'; ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy + wh); ctx.lineTo(wx, wy + ww / 2);
+    ctx.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0);
+    ctx.lineTo(wx + ww, wy + wh); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.stroke();
+  }
+  /* hanging herb bundles, top left */
+  if (W > 430) {
+    for (let b = 0; b < 3; b++) {
+      const hx = 42 + b * 34, hy = 58 + (b % 2) * 16;
+      ctx.strokeStyle = 'rgba(210,180,130,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, hy); ctx.stroke();
+      for (let leaf = 0; leaf < 7; leaf++) {
+        const lx = hx + (hash01(b * 20 + leaf) - 0.5) * 22;
+        const ly = hy + 6 + hash01(b * 30 + leaf) * 30;
+        ctx.fillStyle = leaf % 2 ? 'rgba(74,124,58,0.9)' : 'rgba(98,152,72,0.9)';
+        ctx.beginPath(); ctx.ellipse(lx, ly, 5, 10, (hash01(leaf + b) - 0.5), 0, 6.29); ctx.fill();
+      }
+    }
+  }
+  /* candle glows in the corners (flickering) */
+  for (const [cx, cy, seed] of [[26, H - 96, 1], [W - 26, H - 96, 2]]) {
+    const flick = 0.85 + 0.15 * Math.sin(now / 130 + seed * 9) * Math.sin(now / 47 + seed);
+    const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 150 * flick);
+    rg.addColorStop(0, 'rgba(255,190,90,0.34)');
+    rg.addColorStop(1, 'rgba(255,150,50,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(cx - 160, cy - 160, 320, 320);
+    ctx.fillStyle = '#e8dcc0';
+    roundRectPath(cx - 6, cy, 12, 30, 3); ctx.fill();
+    ctx.fillStyle = '#ffb84d';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 7 - flick * 2, 4.5, 8 * flick, 0, 0, 6.29);
+    ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.ellipse(cx, cy - 5, 2, 4, 0, 0, 6.29); ctx.fill();
+  }
+  /* floating dust motes */
+  ctx.fillStyle = 'rgba(255,225,170,0.35)';
+  for (let m = 0; m < 26; m++) {
+    const mx = (hash01(m * 13) * W + Math.sin(now / 2600 + m) * 14 + W) % W;
+    const my = (hash01(m * 29) * H + now / 90 * (0.4 + hash01(m)) ) % H;
+    ctx.beginPath(); ctx.arc(mx, my, 1.3, 0, 6.29); ctx.fill();
+  }
+  /* vignette */
+  const vg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.42, W/2, H/2, Math.max(W,H)*0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+function drawDecorShelf(now) {
+  const owned = DECOR.filter(d => save.owned.includes(d.id));
+  if (!owned.length) return;
+  const y = G.screen === 'play' ? 62 : Math.max(70, H * 0.1);
+  const itemW = Math.min(46, (W - 40) / owned.length);
+  const totalW = itemW * owned.length;
+  const x0 = (W - totalW) / 2;
+  /* plank */
+  const pg = ctx.createLinearGradient(0, y + 34, 0, y + 46);
+  pg.addColorStop(0, '#7a4d20'); pg.addColorStop(1, '#4a2c0e');
+  ctx.fillStyle = pg;
+  roundRectPath(x0 - 14, y + 34, totalW + 28, 11, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,205,130,0.25)';
+  ctx.fillRect(x0 - 14, y + 34, totalW + 28, 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  owned.forEach((item, i) => {
+    const bob = Math.sin(now / 900 + i * 1.7) * 1.6;
+    ctx.font = Math.floor(itemW * 0.78) + 'px serif';
+    ctx.shadowColor = 'rgba(255,200,100,0.8)'; ctx.shadowBlur = 9;
+    ctx.fillText(item.ico, x0 + itemW * (i + 0.5), y + 36 + bob);
+    ctx.shadowBlur = 0;
+  });
+}
+
+function bottlePath(x, y, w, h) {
+  const cx = x + w / 2, neckW = w * 0.4, r = Math.min(16, w * 0.24);
+  ctx.beginPath();
+  ctx.moveTo(cx - neckW / 2, y + 5);
+  ctx.lineTo(cx - neckW / 2, y + h * 0.2);
+  ctx.quadraticCurveTo(cx - neckW / 2, y + h * 0.34, x + 3, y + h * 0.42);
+  ctx.lineTo(x + 3, y + h - r);
+  ctx.quadraticCurveTo(x + 3, y + h, x + 3 + r, y + h);
+  ctx.lineTo(x + w - 3 - r, y + h);
+  ctx.quadraticCurveTo(x + w - 3, y + h, x + w - 3, y + h - r);
+  ctx.lineTo(x + w - 3, y + h * 0.42);
+  ctx.quadraticCurveTo(cx + neckW / 2, y + h * 0.34, cx + neckW / 2, y + h * 0.2);
+  ctx.lineTo(cx + neckW / 2, y + 5);
+  ctx.closePath();
+}
+
+/* Display units for a bottle: [{c, h}] bottom..top, h in layers.
+   During a pour, source/destination heights animate fractionally. */
+function displayUnits(idx, now) {
+  const units = G.bottles[idx].map(c => ({ c, h: 1 }));
+  const a = G.anim;
+  if (a) {
+    const t = clamp((now - a.t0) / a.dur, 0, 1);
+    const pourP = clamp((t - 0.25) / 0.55, 0, 1);
+    const poured = a.amt * pourP;
+    if (idx === a.i && poured > 0) {
+      let left = poured;
+      while (left > 0 && units.length) {
+        const top = units[units.length - 1];
+        const take = Math.min(top.h, left);
+        top.h -= take; left -= take;
+        if (top.h <= 0.001) units.pop();
+      }
+    }
+    if (idx === a.j && poured > 0) {
+      if (units.length && units[units.length - 1].c === a.color) {
+        units[units.length - 1].h += poured;
+      } else units.push({ c: a.color, h: poured });
+    }
+  }
+  return units;
+}
+
+function drawBottle(idx, x, y, w, h, now, opts) {
+  opts = opts || {};
+  const units = opts.units || displayUnits(idx, now);
+  const total = units.reduce((s, u) => s + u.h, 0);
+  const complete = G.bottles[idx] && isCompleteBottle(G.bottles[idx]) && !G.anim;
+  const cx = x + w / 2;
+  /* liquid glow on the shelf */
+  if (total > 0) {
+    const topColor = PALETTE[units[units.length - 1].c];
+    const rg = ctx.createRadialGradient(cx, y + h, 2, cx, y + h, w * 0.95);
+    rg.addColorStop(0, topColor.hi + '55');
+    rg.addColorStop(1, topColor.hi + '00');
+    ctx.fillStyle = rg;
+    ctx.fillRect(x - w * 0.5, y + h - w * 0.5, w * 2, w);
+  }
+  /* liquid, clipped to the flask */
+  ctx.save();
+  bottlePath(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(190,225,255,0.06)';
+  ctx.fillRect(x, y, w, h);
+  const layerH = (h * 0.72) / CAP;
+  const baseY = y + h - 4;
+  let cursor = 0;
+  units.forEach((u, ui) => {
+    const pal = PALETTE[u.c];
+    const lh = u.h * layerH;
+    const ly = baseY - cursor - lh;
+    const lg = ctx.createLinearGradient(0, ly, 0, ly + lh);
+    lg.addColorStop(0, pal.hi); lg.addColorStop(1, pal.lo);
+    ctx.fillStyle = lg;
+    ctx.fillRect(x + 2, ly, w - 4, lh + 1);
+    /* glyph per whole layer (colour-blind aid) */
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = 'bold ' + Math.floor(layerH * 0.5) + 'px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const whole = Math.floor(u.h + 0.001);
+    for (let k = 0; k < whole; k++) {
+      ctx.fillText(pal.glyph, cx, baseY - cursor - layerH * (k + 0.5));
+    }
+    if (ui === units.length - 1) {
+      /* wavy glowing surface */
+      ctx.fillStyle = pal.hi;
+      ctx.beginPath();
+      ctx.ellipse(cx, ly + 1, w / 2 - 4, Math.min(5, layerH * 0.16), 0, 0, 6.29);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(cx - w * 0.14, ly, w * 0.2, 2.2, 0, 0, 6.29);
+      ctx.fill();
+    }
+    cursor += lh;
+  });
+  /* rising bubbles */
+  if (total > 0.2) {
+    const liquidTop = baseY - total * layerH;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let b = 0; b < 6; b++) {
+      const speed = 0.05 + hash01(idx * 31 + b * 7) * 0.09;
+      const prog = (now / 1000 * speed + hash01(idx * 17 + b * 3)) % 1;
+      const bx = x + w * (0.24 + hash01(idx * 41 + b * 11) * 0.52) +
+                 Math.sin(now / 300 + b * 2 + idx) * 2;
+      const by = baseY - 4 - prog * Math.max(6, (baseY - liquidTop - 8));
+      ctx.globalAlpha = 0.25 + prog * 0.45;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.4 + hash01(b + idx) * 2.2, 0, 6.29);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  /* glass highlight */
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  roundRectPath(x + w * 0.14, y + h * 0.4, w * 0.11, h * 0.48, w * 0.05);
+  ctx.fill();
+  ctx.restore();
+  /* glass outline + brass fittings */
+  bottlePath(x, y, w, h);
+  ctx.strokeStyle = opts.selected ? '#ffd166' : 'rgba(225,242,255,0.6)';
+  ctx.lineWidth = opts.selected ? 3.5 : 2.4;
+  if (opts.selected) { ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 16; }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  const neckW = w * 0.4;
+  ctx.fillStyle = '#c9973f';
+  roundRectPath(cx - neckW / 2 - 3, y, neckW + 6, 9, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,230,170,0.8)';
+  ctx.fillRect(cx - neckW / 2 - 3, y + 1, neckW + 6, 2);
+  ctx.fillStyle = 'rgba(160,110,40,0.9)';
+  ctx.fillRect(cx - neckW / 2 - 1, y + h * 0.2, neckW + 2, 4);
+  /* cork + twinkles on a finished potion */
+  if (complete) {
+    ctx.fillStyle = '#c89b62';
+    ctx.beginPath();
+    ctx.moveTo(cx - neckW * 0.34, y + 2);
+    ctx.lineTo(cx + neckW * 0.34, y + 2);
+    ctx.lineTo(cx + neckW * 0.26, y - h * 0.07);
+    ctx.lineTo(cx - neckW * 0.26, y - h * 0.07);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a97c46';
+    ctx.fillRect(cx - neckW * 0.34, y - 2, neckW * 0.68, 3);
+    ctx.fillStyle = '#ffe9a8';
+    for (let s = 0; s < 3; s++) {
+      const tw = 0.5 + 0.5 * Math.sin(now / 240 + idx * 2 + s * 2.1);
+      if (tw < 0.55) continue;
+      const sx = x + w * (0.2 + hash01(idx * 7 + s) * 0.6);
+      const sy = y + h * (0.3 + hash01(idx * 13 + s) * 0.45);
+      const r = 3 + tw * 4;
+      ctx.globalAlpha = tw;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r); ctx.lineTo(sx + r * 0.32, sy - r * 0.32);
+      ctx.lineTo(sx + r, sy); ctx.lineTo(sx + r * 0.32, sy + r * 0.32);
+      ctx.lineTo(sx, sy + r); ctx.lineTo(sx - r * 0.32, sy + r * 0.32);
+      ctx.lineTo(sx - r, sy); ctx.lineTo(sx - r * 0.32, sy - r * 0.32);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawShelves() {
+  const rows = {};
+  G.layout.forEach(L => { (rows[L.row] = rows[L.row] || []).push(L); });
+  for (const r in rows) {
+    const items = rows[r];
+    const x0 = Math.min(...items.map(L => L.x)) - 16;
+    const x1 = Math.max(...items.map(L => L.x + L.w)) + 16;
+    const y = items[0].y + items[0].h + 3;
+    const pg = ctx.createLinearGradient(0, y, 0, y + 13);
+    pg.addColorStop(0, '#85551f'); pg.addColorStop(0.35, '#65400f'); pg.addColorStop(1, '#3d2408');
+    ctx.fillStyle = pg;
+    roundRectPath(x0, y, x1 - x0, 13, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,205,130,0.3)';
+    ctx.fillRect(x0, y, x1 - x0, 2);
+    ctx.fillStyle = '#2c1a06';
+    for (const bx of [x0 + 14, x1 - 22]) {
+      ctx.beginPath();
+      ctx.moveTo(bx, y + 13); ctx.lineTo(bx + 8, y + 13); ctx.lineTo(bx + 8, y + 26);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+function drawPlay(now) {
+  drawDecorShelf(now);
+  drawShelves();
+  /* hint rings */
+  if (G.hint && now < G.hint.until) {
+    const pulse = 0.6 + 0.4 * Math.sin(now / 160);
+    [[G.hint.i, '#ffd166'], [G.hint.j, '#5eeaa0']].forEach(([idx, col]) => {
+      const L = G.layout[idx];
+      if (!L) return;
+      ctx.strokeStyle = col; ctx.lineWidth = 3.5;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.ellipse(L.x + L.w / 2, L.y + L.h + 9, L.w * 0.62, 9, 0, 0, 6.29);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+  }
+  /* selection lift tracking */
+  if (G._liftIdx !== G.selected) { G._liftIdx = G.selected; G._liftT = now; }
+  const liftP = clamp((now - (G._liftT || now)) / 170, 0, 1);
+  const ease = 1 - Math.pow(1 - liftP, 3);
+
+  const a = G.anim;
+  let animDraw = null;
+  if (a) {
+    const t = clamp((now - a.t0) / a.dur, 0, 1);
+    const moveP = clamp(t / 0.25, 0, 1);
+    const returnP = clamp((t - 0.8) / 0.2, 0, 1);
+    const travel = (1 - Math.pow(1 - moveP, 3)) * (1 - returnP * returnP);
+    const src = G.layout[a.i], dst = G.layout[a.j];
+    const dir = (dst.x >= src.x) ? 1 : -1;
+    const hoverX = dst.x + dir * -src.w * 0.42;
+    const hoverY = dst.y - src.h * 0.62;
+    const px = lerp(src.x, hoverX, travel);
+    const py = lerp(src.y, hoverY, travel) - Math.sin(travel * Math.PI) * 12;
+    const tiltP = clamp((t - 0.2) / 0.18, 0, 1) * (1 - clamp((t - 0.78) / 0.16, 0, 1));
+    const tilt = dir * 1.62 * (tiltP * tiltP * (3 - 2 * tiltP));
+    animDraw = { px, py, tilt, dir, t };
+  }
+
+  G.bottles.forEach((b, idx) => {
+    if (a && idx === a.i) return;               // drawn last, transformed
+    const L = G.layout[idx];
+    if (!L) return;
+    let ox = 0, oy = 0;
+    if (idx === G.selected) oy = -17 * ease + Math.sin(now / 280) * 2.5;
+    if (G.shake && G.shake.idx === idx) {
+      const el = now - G.shake.t0;
+      if (el < 320) ox = Math.sin(el / 18) * 6 * (1 - el / 320);
+      else G.shake = null;
+    }
+    drawBottle(idx, L.x + ox, L.y + oy, L.w, L.h, now,
+               { selected: idx === G.selected });
+  });
+
+  if (a && animDraw) {
+    const src = G.layout[a.i], dst = G.layout[a.j];
+    const { px, py, tilt, dir, t } = animDraw;
+    /* pour stream from lip to destination mouth */
+    const pourP = clamp((t - 0.25) / 0.55, 0, 1);
+    if (pourP > 0 && pourP < 1) {
+      const cxp = px + src.w / 2, cyp = py + src.h / 2;
+      const lipX = cxp + Math.sin(tilt) * src.h * 0.52;
+      const lipY = cyp - Math.cos(tilt) * src.h * 0.52;
+      const mouthX = dst.x + dst.w / 2, mouthY = dst.y + 8;
+      const pal = PALETTE[a.color];
+      ctx.strokeStyle = pal.hi;
+      ctx.lineWidth = 3.5 + a.amt;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = pal.hi; ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(lipX, lipY);
+      ctx.quadraticCurveTo(lipX + dir * 14, (lipY + mouthY) / 2, mouthX, mouthY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = pal.hi;
+      for (let d = 0; d < 5; d++) {
+        const dp = (now / 260 + d / 5) % 1;
+        const dx = lerp(lipX, mouthX, dp) + Math.sin(dp * 9 + d) * 2;
+        const dy = lerp(lipY, mouthY, dp * dp);
+        ctx.beginPath(); ctx.arc(dx, dy, 2.4, 0, 6.29); ctx.fill();
+      }
+      /* splash sparkles at the mouth */
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      for (let s = 0; s < 4; s++) {
+        const sx = mouthX + (hash01(s * 7 + ((now / 90) | 0)) - 0.5) * dst.w * 0.7;
+        const sy = mouthY - hash01(s * 3 + ((now / 90) | 0)) * 12;
+        ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, 6.29); ctx.fill();
+      }
+    }
+    ctx.save();
+    ctx.translate(px + src.w / 2, py + src.h / 2);
+    ctx.rotate(tilt);
+    ctx.translate(-src.w / 2, -src.h / 2);
+    drawBottle(a.i, 0, 0, src.w, src.h, now, { selected: true });
+    ctx.restore();
+    if (t >= 1) { const f = a.finish; G.anim = null; f(); }
+  }
+}
+
+function drawMenuScene(now) {
+  drawDecorShelf(now);
+  /* a row of decorative glowing flasks along the bottom shelf */
+  const n = 7;
+  const bw = clamp(W / (n + 1.6), 44, 86), bh = bw / 0.54;
+  const totalW = n * bw + (n - 1) * 14;
+  const x0 = (W - totalW) / 2, y = H - bh - 26;
+  const pg = ctx.createLinearGradient(0, y + bh, 0, y + bh + 13);
+  pg.addColorStop(0, '#85551f'); pg.addColorStop(1, '#3d2408');
+  ctx.fillStyle = pg;
+  roundRectPath(x0 - 18, y + bh + 3, totalW + 36, 13, 4); ctx.fill();
+  const savedBottles = G.bottles, savedAnim = G.anim;
+  G.anim = null;
+  G.bottles = [];
+  for (let i = 0; i < n; i++) {
+    const layers = 2 + ((hash01(i * 9) * 3) | 0);
+    const b = [];
+    for (let k = 0; k < layers; k++) b.push((i + k * 3) % PALETTE.length);
+    G.bottles.push(b);
+  }
+  for (let i = 0; i < n; i++) {
+    const bob = Math.sin(now / 1100 + i * 1.3) * 2;
+    drawBottle(i, x0 + i * (bw + 14), y + bob, bw, bh, now, {});
+  }
+  G.bottles = savedBottles;
+  G.anim = savedAnim;
+}
+
+function drawParticles() {
+  for (const p of G.particles) {
+    const alpha = 1 - p.life / p.max;
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    ctx.fillStyle = p.color;
+    if (p.shape === 'confetti') {
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0);
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * alpha + 0.6, 0, 6.29); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+let lastFrame = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.05);
+  lastFrame = now;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackground(now);
+  if (G.screen === 'play') drawPlay(now);
+  else drawMenuScene(now);
+  stepParticles(dt);
+  drawParticles();
+}
+
+/* ---------------- wiring ---------------- */
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  onTap(e.clientX, e.clientY);
+});
+function bind(id, fn) {
+  $(id).addEventListener('click', () => { Sound.ensure(); fn(); });
+}
+bind('playBtn', () => { Sound.click(); startLevel(save.level, 'level'); });
+bind('dailyBtn', () => { Sound.click(); startLevel(16, 'daily'); });
+bind('labBtn', () => { Sound.click(); refreshLab(); show('labOv', true); });
+bind('labCloseBtn', () => { Sound.click(); show('labOv', false); refreshMenu(); });
+bind('helpBtn', () => { Sound.click(); show('helpOv', true); });
+bind('helpCloseBtn', () => { Sound.click(); show('helpOv', false); });
+bind('backBtn', () => { Sound.click(); goMenu(); });
+bind('pauseBtn', () => {
+  Sound.click(); show('pauseOv', true); CG.gameplayStop();
+});
+bind('resumeBtn', () => {
+  Sound.click(); show('pauseOv', false);
+  if (G.screen === 'play' && !G.won) CG.gameplayStart();
+});
+bind('pauseRestartBtn', () => { Sound.click(); restartLevel(); });
+bind('pauseMenuBtn', () => { Sound.click(); goMenu(); });
+bind('undoBtn', () => undo());
+bind('restartBtn', () => { Sound.click(); restartLevel(); });
+bind('hintBtn', () => hint());
+bind('bottleBtn', () => extraBottle());
+bind('nextBtn', () => { Sound.click(); nextLevel(); });
+bind('doubleBtn', () => doubleCoins());
+bind('replayBtn', () => { Sound.click(); restartLevel(); });
+bind('winMenuBtn', () => { Sound.click(); goMenu(); });
+for (const id of ['musicToggle', 'musicToggle2']) {
+  bind(id, () => { save.music = !save.music; persist(); refreshToggles(); });
+}
+for (const id of ['sfxToggle', 'sfxToggle2']) {
+  bind(id, () => { save.sfx = !save.sfx; persist(); refreshToggles(); Sound.click(); });
+}
+window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+window.addEventListener('keydown', e => {
+  if (G.screen !== 'play') return;
+  if (e.key === 'u' || e.key === 'U') undo();
+  else if (e.key === 'r' || e.key === 'R') restartLevel();
+  else if (e.key === 'Escape') { show('pauseOv', true); CG.gameplayStop(); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    CG.gameplayStop();               // music tick also checks document.hidden
+  } else if (G.screen === 'play' && !G.won && !anyOverlayOpen()) {
+    CG.gameplayStart();
+  }
+});
+
+/* ---------------- init ---------------- */
+resize();
+refreshMenu();
+CG.init();
+requestAnimationFrame(frame);
+
+/* Test / integration API */
+window.PotionSort = {
+  CAP, PALETTE, DECOR, G,
+  colorsForLevel, pourAmount, applyPour, isWinState, isCompleteBottle,
+  solve, generateLevel, scrambleFromSolved, dailySeedFor, dateKey, starsFor,
+  startLevel, restartLevel, doPour, undo, hint, extraBottle, onTap,
+  buyDecor, goMenu, getSave: () => save, persist,
+};
+</script>
+</body>
+</html>

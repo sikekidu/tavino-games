@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Retro Diner Rush</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--red:#c1272d;--red2:#e63946;--teal:#0f766e;--teal2:#14b8a6;--cream:#fff6e3;--ink:#2b2118;--chrome:#d9e6e8}
+body{margin:0;font-family:Verdana,Geneva,sans-serif;color:var(--ink);background:
+ repeating-conic-gradient(#1f2937 0 25%,#f8fafc 0 50%) 0 0/56px 56px;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(rgba(255,246,227,.88),rgba(20,184,166,.25));pointer-events:none}
+#app{position:relative;max-width:980px;margin:0 auto;padding:8px 10px 18px}
+header{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--cream);border:4px solid var(--red);border-radius:18px;padding:7px 10px;box-shadow:0 4px 0 #7f1d1d}
+.logo{font-family:Georgia,serif;font-weight:900;font-style:italic;color:var(--red);font-size:clamp(19px,4.5vw,32px);letter-spacing:.5px;text-shadow:2px 2px 0 #99f6e4}
+.pill{background:#fff;border:2px solid var(--teal);border-radius:999px;padding:4px 9px;font-weight:800;font-size:13px;white-space:nowrap}
+.sp{flex:1}button{font:inherit;cursor:pointer;border:0;border-radius:13px;font-weight:900}
+.iconbtn{background:var(--teal);color:#fff;padding:8px 10px;box-shadow:0 3px 0 #134e4a}
+.neon{margin:10px auto 4px;text-align:center;color:#fff;font-family:Georgia,serif;font-style:italic;font-weight:900;font-size:clamp(24px,6vw,48px);
+ text-shadow:0 0 6px #fda4af,0 0 16px var(--red2),0 0 28px var(--red2),3px 3px 0 var(--teal)}
+.sub{text-align:center;font-weight:800;color:#134e4a;margin-bottom:8px}
+.panel{background:rgba(255,246,227,.96);border:4px solid var(--teal);border-radius:20px;padding:12px;box-shadow:0 6px 0 rgba(19,78,74,.55);margin-top:10px}
+.big{background:var(--red2);color:#fff;font-size:20px;padding:14px 26px;box-shadow:0 5px 0 #7f1d1d;border:3px solid #fff}
+.big:active,.station:active,.iconbtn:active{transform:translateY(3px);box-shadow:none}
+.secondary{background:var(--teal2);color:#fff;padding:11px 18px;box-shadow:0 4px 0 #134e4a}
+.center{text-align:center}.hidden{display:none!important}
+#customers{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;min-height:132px}
+.cust{background:#fff;border:3px solid var(--chrome);border-top:10px solid var(--red);border-radius:16px;padding:7px;text-align:center;position:relative}
+.cust.ready{border-color:#22c55e;box-shadow:0 0 0 3px #bbf7d0,0 0 18px #86efac}
+.face{font-size:38px;line-height:1}.cname{font-weight:900;font-size:12px}
+.order{font-size:25px;min-height:32px;letter-spacing:2px}.order .have{outline:3px solid #22c55e;border-radius:8px;background:#dcfce7}
+.pbar{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;border:1px solid #9ca3af}
+.pfill{height:100%;background:linear-gradient(90deg,#22c55e,#14b8a6);transition:width .15s linear}
+.pfill.low{background:linear-gradient(90deg,#ef4444,#f97316)}
+.serve{width:100%;margin-top:6px;padding:8px;background:#e5e7eb;color:#6b7280}
+.cust.ready .serve{background:#22c55e;color:#fff;box-shadow:0 3px 0 #166534}
+.empty{border:3px dashed #94a3b8;border-radius:16px;display:grid;place-items:center;color:#64748b;font-weight:900;min-height:132px;background:rgba(255,255,255,.55)}
+#shelf{display:flex;gap:7px;flex-wrap:wrap;align-items:center;min-height:48px;background:linear-gradient(#e2e8f0,#94a3b8);border:3px solid #475569;border-radius:14px;padding:7px}
+.chip{background:#fff;border:2px solid var(--red);border-radius:999px;padding:5px 10px;font-size:22px}
+.chip small{font-size:11px;font-weight:900}.hint{font-weight:800;color:#334155;font-size:13px}
+#stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.station{background:linear-gradient(#fff,#ccfbf1);border:3px solid var(--teal);padding:10px 5px;color:var(--ink);box-shadow:0 4px 0 #134e4a}
+.station .ic{font-size:36px;display:block}.station small{display:block;color:#475569}
+.station:disabled{opacity:.45;cursor:not-allowed}
+#cooking{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;min-height:38px}
+.cook{background:#451a03;color:#fff;border-radius:12px;padding:6px 9px;font-weight:900;position:relative;overflow:hidden}
+.cook i{position:absolute;left:0;bottom:0;height:5px;background:#fbbf24}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.card{background:#fff;border:3px solid var(--chrome);border-radius:16px;padding:11px;text-align:center}
+.card .ic{font-size:38px}.buy{background:var(--red);color:#fff;padding:9px 13px;width:100%}
+.buy:disabled{background:#9ca3af}.stars{font-size:34px;color:#f59e0b;letter-spacing:4px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#111827;color:#fff;padding:11px 18px;border-radius:999px;font-weight:900;transition:.25s;z-index:9;max-width:92vw;text-align:center}
+#toast.show{transform:translateX(-50%)}
+.float{position:fixed;font-weight:900;color:#b45309;font-size:22px;pointer-events:none;animation:up 1s forwards;z-index:8;text-shadow:1px 1px #fff}
+@keyframes up{to{transform:translateY(-55px);opacity:0}}
+@media(max-width:430px){#app{padding:5px}.pill{font-size:11px;padding:3px 6px}.iconbtn{padding:6px}
+ #customers{grid-template-columns:repeat(3,1fr);gap:5px;min-height:118px}.cust{padding:4px}.face{font-size:28px}.order{font-size:19px;min-height:24px}
+ #stations{grid-template-columns:repeat(3,1fr);gap:5px}.station .ic{font-size:28px}.station{font-size:12px;padding:7px 2px}
+ .panel{padding:8px;border-width:3px}header{border-width:3px}.serve{font-size:12px;padding:6px 2px}}
+</style></head><body>
+<div id="app">
+<header><div class="logo">🍔 Retro Diner Rush</div><span class="pill" id="hudCoins">🪙 0</span><span class="pill" id="hudLevel">Lv 1</span><span class="pill" id="hudGoal">Goal 0</span><span class="sp"></span>
+<button class="iconbtn" data-act="music" id="btnMusic">♫</button><button class="iconbtn" data-act="sfx" id="btnSfx">♪</button><button class="iconbtn" data-act="pause" id="btnPause">⏸</button></header>
+
+<section id="menu" class="panel center">
+<div class="neon">★ Starlite Diner ★</div><div class="sub">Burgers • Fries • Shakes — served with a smile since 1956!</div>
+<p><b>How to play:</b> Tap a station to cook what customers ordered. Food lands on the chrome shelf.
+When a customer glows green, tap <b>SERVE!</b> before their patience bar runs out. Nobody gets mad forever —
+a missed customer just leaves, there are <b>no lives</b>.</p>
+<p id="menuInfo"></p>
+<button class="big" data-act="play">▶ Start Shift</button><br><br>
+<button class="secondary" data-act="daily">📅 Daily Special</button>
+<button class="secondary" data-act="shop">🔧 Upgrades</button>
+<button class="secondary" data-act="decor">🪩 Decorate</button>
+<p class="hint">Tip: cook ahead for the next customer, chain fast serves for combo tips!</p>
+</section>
+
+<section id="game" class="hidden">
+<div class="panel"><div id="customers"></div></div>
+<div class="panel"><b>🍽️ Serving shelf</b> <span class="hint">(tap food to toss it)</span><div id="shelf"></div>
+<div id="cooking"></div></div>
+<div class="panel"><div id="stations"></div>
+<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">
+<button class="secondary" data-act="refill">💖 Refill patience (ad)</button>
+<button class="secondary" data-act="quit">🏠 Menu</button><span class="hint" id="shiftInfo"></span></div></div>
+</section>
+
+<section id="shop" class="panel hidden"><h2>🔧 Diner Upgrades</h2><div class="grid" id="shopGrid"></div>
+<p class="center"><button class="big" data-act="menu">Back</button></p></section>
+<section id="decor" class="panel hidden"><h2>🪩 Decorate the Diner</h2><p id="decorOwned"></p><div class="grid" id="decorGrid"></div>
+<p class="center"><button class="big" data-act="menu">Back</button></p></section>
+
+<section id="result" class="panel center hidden"><div class="neon" id="resTitle">Shift Complete!</div>
+<div class="stars" id="resStars">★★★</div><p id="resText"></p>
+<button class="big" data-act="next">Next Shift ▶</button><br><br>
+<button class="secondary" data-act="shop">🔧 Upgrades</button>
+<button class="secondary" data-act="menu">🏠 Menu</button></section>
+</div><div id="toast"></div>
+
+<script>
+"use strict";
+/* ===== Pure logic (testable in Node) ===== */
+const MENU={
+ burger:{icon:"🍔",name:"Burger",cook:3.2,price:14},
+ fries:{icon:"🍟",name:"Fries",cook:2.6,price:9},
+ shake:{icon:"🥤",name:"Shake",cook:2.4,price:11},
+ hotdog:{icon:"🌭",name:"Hot Dog",cook:2.8,price:12},
+ soda:{icon:"🧋",name:"Soda",cook:1.6,price:7},
+ pancakes:{icon:"🥞",name:"Pancakes",cook:3.6,price:16}};
+const ITEMS=Object.keys(MENU);
+const UPGRADES={
+ grill:{icon:"🔥",name:"Grill Slots",desc:"+1 cooking slot",max:4,cost:l=>120*Math.pow(2,l)},
+ seats:{icon:"🪑",name:"Counter Seats",desc:"+1 customer seat",max:3,cost:l=>150*Math.pow(2,l)},
+ speed:{icon:"⚡",name:"Fast Kitchen",desc:"Cook 12% faster",max:5,cost:l=>100*Math.pow(1.8,l)|0},
+ patience:{icon:"💖",name:"Friendly Service",desc:"+15% patience",max:5,cost:l=>90*Math.pow(1.8,l)|0},
+ tips:{icon:"🫙",name:"Tip Jar",desc:"+20% tips",max:5,cost:l=>110*Math.pow(1.8,l)|0}};
+const DECOR=[["jukebox","🎵","Jukebox",150],["neon","💡","Neon Sign",250],["booths","🛋️","Red Booths",400],
+ ["chrome","✨","Chrome Trim",600],["car","🚗","Classic Car",900],["sign","🌟","Star Sign",1400],
+ ["floor","🏁","Checker Floor",2000],["stage","🎸","Live Stage",3000]];
+function mulberry(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+ t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function levelConfig(n){n=Math.max(1,n|0);return{
+ customers:10+Math.min(14,n), spawn:Math.max(4.2,7.5-n*.18),
+ patience:Math.max(38,58-n*.9), maxItems:n<3?1:n<7?2:3,
+ menu:ITEMS.slice(0,n<2?3:n<4?4:n<7?5:6),
+ goal:Math.round((10+Math.min(14,n))*(11+Math.min(7,n*.45)))}}
+function makeOrder(rng,cfg){const k=1+Math.floor(Math.pow(rng(),1.6)*cfg.maxItems),o=[];
+ for(let i=0;i<k;i++)o.push(cfg.menu[Math.floor(rng()*cfg.menu.length)]);return o}
+/* Greedy-bot balance sim: cook most-needed missing item, serve ASAP. */
+function simulate(level,up,seed){up=up||{};const cfg=levelConfig(level),rng=mulberry(seed||1234);
+ const seats=3+(up.seats||0),slots=2+(up.grill||0),spd=Math.pow(.88,up.speed||0),
+ pat=cfg.patience*(1+.15*(up.patience||0));
+ let t=0,spawned=0,served=0,missed=0,coins=0,nextSpawn=0;
+ const cust=[],cooking=[],shelf=[];
+ const canServe=c=>{const s=shelf.slice();for(const it of c.order){const i=s.indexOf(it);
+   if(i<0)return false;s.splice(i,1)}return true};
+ while(t<600&&(served+missed<cfg.customers)){
+  if(spawned<cfg.customers&&t>=nextSpawn&&cust.length<seats){
+   cust.push({order:makeOrder(rng,cfg),left:pat});spawned++;nextSpawn=t+cfg.spawn;}
+  for(let i=cooking.length-1;i>=0;i--)if(cooking[i].done<=t){shelf.push(cooking[i].item);cooking.splice(i,1)}
+  let acted=true;
+  while(acted){acted=false;
+   cust.sort((a,b)=>a.left-b.left);
+   for(let i=0;i<cust.length;i++)if(canServe(cust[i])){const c=cust.splice(i,1)[0];
+     c.order.forEach(it=>shelf.splice(shelf.indexOf(it),1));
+     coins+=c.order.reduce((s,it)=>s+MENU[it].price,0)+Math.round(6*c.left/pat);
+     served++;acted=true;break}}
+  while(cooking.length<slots){const need={};
+   cust.forEach(c=>c.order.forEach(it=>need[it]=(need[it]||0)+1));
+   shelf.forEach(it=>need[it]--);cooking.forEach(c=>need[c.item]--);
+   const cand=Object.keys(need).filter(k=>need[k]>0)
+     .sort((a,b)=>MENU[a].cook-MENU[b].cook)[0];
+   if(!cand)break;cooking.push({item:cand,done:t+MENU[cand].cook*spd});}
+  const dt=.2;t+=dt;
+  for(let i=cust.length-1;i>=0;i--){cust[i].left-=dt;
+   if(cust[i].left<=0){cust.splice(i,1);missed++}}}
+ return{served,missed,coins,goal:cfg.goal,win:coins>=cfg.goal,time:Math.round(t)}}
+if(typeof module!=="undefined"&&module.exports)
+ module.exports={MENU,ITEMS,UPGRADES,DECOR,levelConfig,makeOrder,simulate,mulberry};
+
+/* ===== CrazyGames SDK (isolated, no-op locally) ===== */
+const CG={sdk:null,playing:false,
+ init(){try{const s=window.CrazyGames&&window.CrazyGames.SDK;
+   if(s&&s.init)s.init().then(()=>{CG.sdk=s}).catch(()=>{})}catch(e){}},
+ start(){if(CG.playing)return;CG.playing=true;
+   try{CG.sdk&&CG.sdk.game&&CG.sdk.game.gameplayStart()}catch(e){}},
+ stop(){if(!CG.playing)return;CG.playing=false;
+   try{CG.sdk&&CG.sdk.game&&CG.sdk.game.gameplayStop()}catch(e){}},
+ midgame(cb){try{if(CG.sdk&&CG.sdk.ad){CG.sdk.ad.requestAd("midgame",
+   {adFinished:cb,adError:cb,adStarted:()=>{}});return}}catch(e){}cb()},
+ rewarded(cb){try{if(CG.sdk&&CG.sdk.ad){let done=false;
+   CG.sdk.ad.requestAd("rewarded",{adFinished:()=>{if(!done){done=true;cb(true)}},
+    adError:()=>{if(!done){done=true;cb(false)}},adStarted:()=>{}});return}}catch(e){}
+   cb(true)} /* local / no SDK: grant directly, never a dead button */};
+
+/* ===== Save ===== */
+const DEF={coins:0,level:1,up:{},decor:[],music:true,sfx:true,best:0,
+ dailyDate:"",dailyStreak:0,totalServed:0};
+let save=Object.assign({},DEF);
+function loadSave(){try{const s=localStorage.getItem("retroDinerSave");
+ if(s)save=Object.assign({},DEF,JSON.parse(s))}catch(e){}
+ try{if(CG.sdk&&CG.sdk.data){const d=CG.sdk.data.getItem("retroDinerSave");
+  if(d)save=Object.assign({},DEF,JSON.parse(d))}}catch(e){}}
+function persist(){const s=JSON.stringify(save);
+ try{localStorage.setItem("retroDinerSave",s)}catch(e){}
+ try{CG.sdk&&CG.sdk.data&&CG.sdk.data.setItem("retroDinerSave",s)}catch(e){}}
+
+/* ===== Audio: rockabilly loop + SFX ===== */
+let AC=null,musicTimer=null,step=0;
+function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,t0,d,type,g,slide){if(!AC)return;const o=AC.createOscillator(),v=AC.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t0);
+ if(slide)o.frequency.exponentialRampToValueAtTime(slide,t0+d);
+ v.gain.setValueAtTime(g,t0);v.gain.exponentialRampToValueAtTime(.001,t0+d);
+ o.connect(v).connect(AC.destination);o.start(t0);o.stop(t0+d+.02)}
+function sfx(kind){if(!save.sfx||!audio())return;const t=AC.currentTime;
+ if(kind==="cook")tone(220,t,.12,"square",.05,440);
+ if(kind==="ready"){tone(880,t,.12,"sine",.09);tone(1320,t+.1,.16,"sine",.09)}
+ if(kind==="serve"){tone(660,t,.1,"triangle",.1);tone(990,t+.08,.14,"triangle",.1);
+  tone(1560,t+.16,.2,"sine",.07)}
+ if(kind==="leave")tone(330,t,.25,"sawtooth",.04,196);
+ if(kind==="coin")tone(1760,t,.09,"square",.04)}
+function musicTick(){if(!save.music||!AC||document.hidden)return;
+ const bass=[82.4,82.4,98,110,123.5,110,98,82.4,73.4,73.4,87.3,98,110,98,87.3,73.4];
+ const lead=[329.6,0,392,493.9,0,587.3,493.9,392,329.6,0,293.7,349.2,440,0,392,329.6];
+ const t=AC.currentTime+.05,i=step%16;
+ tone(bass[i],t,.22,"triangle",.13);               /* walking bass */
+ if(lead[i])tone(lead[i],t,.18,"square",.035,lead[i]*.98); /* twang */
+ if(i%4===2)tone(6000,t,.03,"highpass",.012);       /* brush */
+ step++}
+function startMusic(){if(musicTimer||!audio())return;musicTimer=setInterval(musicTick,215)}
+
+/* ===== Game state ===== */
+const FACES=["🧑","👩","👨","👵","👴","🧕","👱‍♀️","🧔","👧","👦","🕺","💃"];
+const NAMES=["Betty","Hank","Rosa","Duke","Pearl","Elvis*","Mabel","Chet","Dottie","Roy","June","Sal"];
+let G=null,paused=false,lastTs=0;
+const $=id=>document.getElementById(id);
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");
+ clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function show(id){["menu","game","shop","decor","result"].forEach(s=>
+ $(s).classList.toggle("hidden",s!==id));
+ if(id!=="game")CG.stop();renderHud()}
+function renderHud(){$("hudCoins").textContent="🪙 "+save.coins;
+ $("hudLevel").textContent="Lv "+(G?G.level:save.level);
+ $("hudGoal").textContent=G?("🎯 "+G.coins+"/"+G.cfg.goal):"🎯 —";
+ $("btnMusic").textContent=save.music?"♫":"♫̸";$("btnSfx").textContent=save.sfx?"♪":"♪̸";
+ $("menuInfo").innerHTML="Shift <b>"+save.level+"</b> • Best shift 🪙 "+save.best+
+  " • Served "+save.totalServed+" happy customers"+
+  (save.dailyStreak?" • 📅 Daily streak "+save.dailyStreak:"")+
+  (save.decor.length?"<br>Decor: "+save.decor.map(d=>
+   (DECOR.find(x=>x[0]===d)||[])[1]||"").join(" "):"")}
+function startLevel(level,daily){
+ const cfg=levelConfig(level);
+ const seed=daily?Number(new Date().toISOString().slice(0,10).replace(/-/g,"")):Date.now()%2147483647;
+ G={level,cfg,rng:mulberry(seed),daily:!!daily,t:0,spawned:0,served:0,missed:0,
+  coins:0,combo:0,nextSpawn:0,cust:[],cooking:[],shelf:[],over:false,face:0};
+ paused=false;$("btnPause").textContent="⏸";show("game");CG.start();render();
+ toast(daily?"📅 Daily Special — same shift for everyone!":"Shift "+level+" — goal 🪙 "+cfg.goal)}
+function seats(){return 3+(save.up.seats||0)}
+function slots(){return 2+(save.up.grill||0)}
+function patienceMax(){return G.cfg.patience*(1+.15*(save.up.patience||0))}
+function canServe(c){const s=G.shelf.slice();for(const it of c.order){
+ const i=s.indexOf(it);if(i<0)return false;s.splice(i,1)}return true}
+function cook(item){if(!G||G.over||paused)return;
+ if(G.cooking.length>=slots()){toast("🔥 Grill full! Serve or wait.");return}
+ const spd=Math.pow(.88,save.up.speed||0);
+ G.cooking.push({item,left:MENU[item].cook*spd,total:MENU[item].cook*spd});
+ sfx("cook");render()}
+function serve(id){if(!G||paused)return;const i=G.cust.findIndex(c=>c.id===id);
+ if(i<0)return;const c=G.cust[i];
+ if(!canServe(c)){toast("Not ready yet — cook: "+c.order.map(x=>MENU[x].icon).join(" "));return}
+ c.order.forEach(it=>G.shelf.splice(G.shelf.indexOf(it),1));
+ G.cust.splice(i,1);G.served++;save.totalServed++;G.combo++;
+ const base=c.order.reduce((s,it)=>s+MENU[it].price,0);
+ const tip=Math.round((4+8*c.left/patienceMax()+Math.min(10,G.combo*2))*
+   (1+.2*(save.up.tips||0)));
+ G.coins+=base+tip;sfx("serve");setTimeout(()=>sfx("coin"),120);
+ floatText("+"+(base+tip)+" 🪙"+(G.combo>2?"  x"+G.combo+" combo!":""));
+ render();checkEnd()}
+function floatText(m){try{const d=document.createElement("div");d.className="float";
+ d.textContent=m;d.style.left=(40+Math.random()*25)+"%";d.style.top="38%";
+ document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}catch(e){}}
+function tick(dt){if(!G||G.over||paused)return;G.t+=dt;
+ if(G.spawned<G.cfg.customers&&G.t>=G.nextSpawn&&G.cust.length<seats()){
+  const f=G.face++;
+  G.cust.push({id:G.spawned,order:makeOrder(G.rng,G.cfg),left:patienceMax(),
+   face:FACES[f%FACES.length],name:NAMES[f%NAMES.length]});
+  G.spawned++;G.nextSpawn=G.t+G.cfg.spawn}
+ for(let i=G.cooking.length-1;i>=0;i--){G.cooking[i].left-=dt;
+  if(G.cooking[i].left<=0){G.shelf.push(G.cooking[i].item);
+   G.cooking.splice(i,1);sfx("ready")}}
+ for(let i=G.cust.length-1;i>=0;i--){G.cust[i].left-=dt;
+  if(G.cust[i].left<=0){G.cust.splice(i,1);G.missed++;G.combo=0;sfx("leave");
+   toast("👋 A customer left — no worries, next one!")}}
+ render();checkEnd()}
+function checkEnd(){if(!G||G.over)return;
+ if(G.served+G.missed>=G.cfg.customers&&G.cust.length===0)endLevel()}
+function endLevel(){G.over=true;CG.stop();
+ const win=G.coins>=G.cfg.goal;
+ const stars=win?(G.missed===0?3:G.missed<=2?2:1):0;
+ save.coins+=G.coins;save.best=Math.max(save.best,G.coins);
+ if(win&&!G.daily)save.level=Math.max(save.level,G.level+1);
+ if(G.daily){const today=new Date().toISOString().slice(0,10);
+  if(save.dailyDate!==today){save.dailyStreak++;save.dailyDate=today;
+   if(win){save.coins+=100;toast("📅 Daily bonus +100 🪙")}}}
+ persist();
+ $("resTitle").textContent=win?"★ Shift Complete! ★":"Shift Over";
+ $("resStars").textContent="★★★".slice(0,stars)+"☆☆☆".slice(0,3-stars);
+ $("resText").innerHTML="Served <b>"+G.served+"</b> • Missed "+G.missed+
+  " • Earned 🪙 <b>"+G.coins+"</b> / goal "+G.cfg.goal+
+  (win?"<br>Rockin' work, short-order star! 🎸":
+       "<br>So close! Upgrade the grill and try again — no lives lost.");
+ show("result");renderHud()}
+function render(){if(!G)return;renderHud();
+ const pat=patienceMax();
+ let h=G.cust.map(c=>{const ready=canServe(c),pct=Math.max(0,c.left/pat*100);
+  const shelfCopy=G.shelf.slice();
+  const ord=c.order.map(it=>{const i=shelfCopy.indexOf(it);
+   if(i>=0){shelfCopy.splice(i,1);return '<span class="have">'+MENU[it].icon+"</span>"}
+   return "<span>"+MENU[it].icon+"</span>"}).join("");
+  return '<div class="cust'+(ready?" ready":"")+'"><div class="face">'+c.face+
+   '</div><div class="cname">'+c.name+'</div><div class="order">'+ord+
+   '</div><div class="pbar"><div class="pfill'+(pct<30?" low":"")+
+   '" style="width:'+pct+'%"></div></div>'+
+   '<button class="serve" data-act="serve" data-id="'+c.id+'">'+
+   (ready?"SERVE! 🛎️":"cooking…")+"</button></div>"}).join("");
+ for(let i=G.cust.length;i<seats();i++)
+  h+='<div class="empty">'+(G.spawned<G.cfg.customers?"🪑 waiting…":"🪑")+"</div>";
+ $("customers").innerHTML=h;
+ $("shelf").innerHTML=G.shelf.length?G.shelf.map((it,i)=>
+  '<button class="chip" data-act="toss" data-id="'+i+'">'+MENU[it].icon+
+  "<small>"+MENU[it].name+"</small></button>").join(""):
+  '<span class="hint">Shelf is empty — tap a station below 👇</span>';
+ $("cooking").innerHTML=G.cooking.map(c=>'<span class="cook">'+MENU[c.item].icon+
+  " "+Math.ceil(c.left)+'s<i style="width:'+(100-c.left/c.total*100)+'%"></i></span>').join("")+
+  '<span class="hint">Grill '+G.cooking.length+"/"+slots()+"</span>";
+ $("stations").innerHTML=G.cfg.menu.map(it=>'<button class="station" data-act="cook" data-id="'+it+'"'+
+  (G.cooking.length>=slots()?" disabled":"")+'><span class="ic">'+MENU[it].icon+
+  "</span>"+MENU[it].name+"<small>"+MENU[it].cook+"s • 🪙"+MENU[it].price+
+  "</small></button>").join("");
+ $("shiftInfo").textContent="Served "+G.served+" • Left "+G.missed+
+  " • Coming "+Math.max(0,G.cfg.customers-G.spawned)+" • Combo x"+G.combo}
+function renderShop(){$("shopGrid").innerHTML=Object.keys(UPGRADES).map(k=>{
+ const u=UPGRADES[k],l=save.up[k]||0,maxed=l>=u.max,cost=maxed?0:u.cost(l);
+ return '<div class="card"><div class="ic">'+u.icon+"</div><b>"+u.name+"</b><br>"+
+  u.desc+"<br>Lv "+l+"/"+u.max+'<br><button class="buy" data-act="buy" data-id="'+k+'"'+
+  (maxed||save.coins<cost?" disabled":"")+">"+(maxed?"MAX":"🪙 "+cost)+"</button></div>"}).join("");
+ renderHud()}
+function renderDecor(){$("decorOwned").textContent="Owned: "+
+ (save.decor.length?save.decor.map(d=>(DECOR.find(x=>x[0]===d)||[])[2]).join(", "):"nothing yet");
+ $("decorGrid").innerHTML=DECOR.map(d=>{const own=save.decor.includes(d[0]);
+  return '<div class="card"><div class="ic">'+d[1]+"</div><b>"+d[2]+
+   '</b><br><button class="buy" data-act="decorBuy" data-id="'+d[0]+'"'+
+   (own||save.coins<d[3]?" disabled":"")+">"+(own?"Owned ✓":"🪙 "+d[3])+"</button></div>"}).join("");
+ renderHud()}
+
+/* ===== Input / loop / init ===== */
+function onClick(e){audio();startMusic();
+ const b=e.target.closest?e.target.closest("[data-act]"):null;if(!b)return;
+ const act=b.dataset.act,id=b.dataset.id;
+ if(act==="play")startLevel(save.level,false);
+ else if(act==="daily")startLevel(Math.max(3,save.level),true);
+ else if(act==="cook")cook(id);
+ else if(act==="serve")serve(Number(id));
+ else if(act==="toss"){G.shelf.splice(Number(id),1);render()}
+ else if(act==="refill")CG.rewarded(ok=>{if(ok&&G){G.cust.forEach(c=>c.left=patienceMax());
+   toast("💖 Patience refilled!");render()}else toast("Ad unavailable")});
+ else if(act==="pause"){if(G&&!G.over){paused=!paused;
+   $("btnPause").textContent=paused?"▶":"⏸";
+   if(paused)CG.stop();else CG.start();toast(paused?"Paused":"Go go go!")}}
+ else if(act==="quit"||act==="menu"){G=null;show("menu")}
+ else if(act==="next")CG.midgame(()=>startLevel(G&&G.daily?save.level:(G?G.level+1:save.level),false));
+ else if(act==="shop"){renderShop();show("shop")}
+ else if(act==="decor"){renderDecor();show("decor")}
+ else if(act==="buy"){const u=UPGRADES[id],l=save.up[id]||0;
+   if(l<u.max&&save.coins>=u.cost(l)){save.coins-=u.cost(l);save.up[id]=l+1;
+    persist();sfx("coin");renderShop()}}
+ else if(act==="decorBuy"){const d=DECOR.find(x=>x[0]===id);
+   if(d&&!save.decor.includes(id)&&save.coins>=d[3]){save.coins-=d[3];
+    save.decor.push(id);persist();sfx("serve");renderDecor()}}
+ else if(act==="music"){save.music=!save.music;persist();renderHud();
+   if(save.music){audio();startMusic()}}
+ else if(act==="sfx"){save.sfx=!save.sfx;persist();renderHud()}}
+function loop(ts){const dt=Math.min(.25,(ts-lastTs)/1000||0);lastTs=ts;
+ if(G&&!$("game").classList.contains("hidden"))tick(dt);
+ requestAnimationFrame(loop)}
+if(typeof document!=="undefined"&&document.getElementById){
+ loadSave();CG.init();renderHud();show("menu");
+ document.addEventListener("click",onClick);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&G&&!paused){
+  paused=true;$("btnPause").textContent="▶";CG.stop()}});
+ requestAnimationFrame(loop);
+ window.__game={startLevel,cook,serve,tick,get G(){return G},get save(){return save},
+  simulate,levelConfig};}
+</script></body></html>

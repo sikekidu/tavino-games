@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2048 Aurora: Merge Tiles</title>
+<!-- ============================================================
+     PORTAL SDK (swappable block): CrazyGames SDK v3.
+     To ship on another portal, replace this script tag and the
+     CG object in the script below. Gameplay code only calls
+     CG.gameplayStart / CG.gameplayStop / CG.midgame / CG.rewarded.
+     With no SDK present every hook no-ops and the game is fully
+     playable locally (rewarded rewards are granted directly).
+     ============================================================ -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#050816;
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color:#eaf6ff; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #game { position:absolute; left:0; top:0; display:block; }
+  /* ---------- HUD: one row, fits 360px ---------- */
+  #hud { position:absolute; top:0; left:0; width:100%; height:52px; z-index:5;
+    display:flex; align-items:center; gap:6px; padding:6px 10px; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
+  .logo { font-weight:900; font-size:19px; letter-spacing:.5px; white-space:nowrap;
+    background:linear-gradient(90deg,#5ffbc4,#4dd8ff 45%,#b18cff 75%,#ff8fd0);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 1px 6px rgba(60,220,255,.45)); }
+  .pill { background:rgba(10,18,44,.72); border:1px solid rgba(120,220,255,.35);
+    border-radius:10px; padding:3px 8px; text-align:center; min-width:58px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  .pill .lab { font-size:9px; letter-spacing:1.2px; color:#9fd8ff; font-weight:700; }
+  .pill .val { font-size:16px; font-weight:800; line-height:1.05; }
+  .spacer { flex:1; }
+  .iconbtn { width:36px; height:36px; flex:0 0 36px; border-radius:10px; cursor:pointer;
+    background:rgba(10,18,44,.72); border:1px solid rgba(120,220,255,.35); color:#dff4ff;
+    font-size:16px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .iconbtn:active { transform:scale(.94); }
+  .iconbtn.off { opacity:.38; }
+  .iconbtn:disabled { opacity:.3; cursor:default; }
+  /* ---------- sub bar: daily + theme ---------- */
+  #subbar { position:absolute; top:52px; left:0; width:100%; height:30px; z-index:5;
+    display:flex; align-items:center; justify-content:center; gap:8px; padding:0 10px;
+    pointer-events:none; font-size:12px; }
+  .chip { background:rgba(10,18,44,.62); border:1px solid rgba(150,140,255,.35);
+    border-radius:999px; padding:3px 11px; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; max-width:100%; }
+  .chip b { color:#7dffd4; }
+  /* ---------- bottom controls ---------- */
+  #controls { position:absolute; bottom:0; left:0; width:100%; z-index:5;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    padding:8px 10px calc(10px + env(safe-area-inset-bottom)); pointer-events:none; }
+  #controls > * { pointer-events:auto; }
+  .btn { border:none; cursor:pointer; border-radius:12px; padding:10px 16px;
+    font-size:14px; font-weight:800; color:#06202b; letter-spacing:.2px;
+    background:linear-gradient(135deg,#5ffbc4,#4dd8ff); box-shadow:0 4px 16px rgba(60,220,200,.35); }
+  .btn:active { transform:scale(.96); }
+  .btn.ghost { background:rgba(14,24,58,.8); color:#dff4ff;
+    border:1px solid rgba(120,220,255,.4); box-shadow:none; }
+  .btn.violet { background:linear-gradient(135deg,#b18cff,#ff8fd0); color:#22063a;
+    box-shadow:0 4px 16px rgba(200,120,255,.35); }
+  .btn:disabled { opacity:.35; cursor:default; }
+  #dpad { display:flex; gap:5px; }
+  .dbtn { width:40px; height:40px; border-radius:11px; cursor:pointer; font-size:16px;
+    background:rgba(10,18,44,.72); border:1px solid rgba(120,220,255,.35); color:#dff4ff; }
+  .dbtn:active { background:rgba(50,110,180,.8); transform:scale(.94); }
+  @media (max-width:430px) {
+    .logo { font-size:0; }
+    .logo::after { content:"2048 ✦"; font-size:16px; font-weight:900;
+      background:linear-gradient(90deg,#5ffbc4,#4dd8ff 50%,#ff8fd0);
+      -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .pill { min-width:46px; padding:3px 4px; }
+    .pill .val { font-size:14px; }
+    .iconbtn { width:31px; height:33px; flex-basis:31px; font-size:14px; }
+    #hud { gap:4px; padding:6px 7px; }
+    .btn .long { display:none; }
+    .btn { padding:9px 11px; font-size:13px; }
+    .dbtn { width:36px; height:38px; }
+    #controls { gap:6px; padding-left:7px; padding-right:7px; }
+  }
+  /* ---------- overlays ---------- */
+  .overlay { position:absolute; top:0; left:0; width:100%; height:100%; z-index:10;
+    display:none; align-items:center; justify-content:center; padding:16px;
+    background:rgba(3,6,22,.55); backdrop-filter:blur(2px); }
+  .overlay.show { display:flex; }
+  .panel { width:min(420px,94vw); max-height:92vh; overflow-y:auto; text-align:center;
+    background:linear-gradient(165deg, rgba(16,26,64,.94), rgba(8,12,38,.96));
+    border:1px solid rgba(120,220,255,.4); border-radius:20px; padding:24px 22px;
+    box-shadow:0 18px 60px rgba(0,0,0,.6), 0 0 44px rgba(70,220,255,.18); }
+  .panel h1 { font-size:40px; font-weight:900; letter-spacing:1px; line-height:1.05;
+    background:linear-gradient(90deg,#5ffbc4,#4dd8ff 40%,#b18cff 72%,#ff8fd0);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .panel h2 { font-size:27px; font-weight:900; margin-bottom:6px;
+    background:linear-gradient(90deg,#5ffbc4,#4dd8ff,#b18cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tagline { color:#bfe6ff; font-size:14px; margin:6px 0 14px; }
+  .panel .btn { display:block; width:100%; margin:8px 0; padding:13px; font-size:16px; }
+  .howto { text-align:left; font-size:13.5px; line-height:1.55; color:#cfeaff;
+    background:rgba(255,255,255,.05); border-radius:12px; padding:11px 14px; margin:12px 0; }
+  .dailybox { font-size:13.5px; color:#ffe9b8; background:rgba(255,200,80,.09);
+    border:1px solid rgba(255,210,110,.35); border-radius:12px; padding:9px 12px; margin:10px 0; }
+  .bigscore { font-size:34px; font-weight:900; margin:4px 0; }
+  .themes { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:12px 0; }
+  .themeCard { border-radius:14px; padding:12px 8px; cursor:pointer; text-align:center;
+    border:2px solid rgba(255,255,255,.16); color:#fff; font-weight:800; font-size:14px; }
+  .themeCard small { display:block; font-weight:600; font-size:11.5px; opacity:.85; margin-top:3px; }
+  .themeCard.sel { border-color:#7dffd4; box-shadow:0 0 16px rgba(90,255,200,.5); }
+  .themeCard.locked { opacity:.45; cursor:default; filter:grayscale(.5); }
+  #toast { position:absolute; left:50%; top:92px; transform:translateX(-50%) translateY(-8px);
+    z-index:20; background:rgba(10,22,52,.92); border:1px solid rgba(125,255,212,.55);
+    color:#eafff6; font-weight:700; font-size:14px; border-radius:999px; padding:8px 18px;
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; white-space:nowrap;
+    max-width:94vw; overflow:hidden; text-overflow:ellipsis; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="logo">2048&nbsp;AURORA</div>
+  <div class="pill"><div class="lab">SCORE</div><div class="val" id="scoreVal">0</div></div>
+  <div class="pill"><div class="lab">BEST</div><div class="val" id="bestVal">0</div></div>
+  <div class="spacer"></div>
+  <button class="iconbtn" id="undoBtn" title="Undo (free, unlimited)">↩</button>
+  <button class="iconbtn" id="restartBtn" title="Restart">⟳</button>
+  <button class="iconbtn" id="musicBtn" title="Music on/off">♫</button>
+  <button class="iconbtn" id="sfxBtn" title="Sound on/off">♪</button>
+  <button class="iconbtn" id="pauseBtn" title="Menu / pause">☰</button>
+</div>
+<div id="subbar"><div class="chip" id="dailyChip">✦ Daily target loading…</div></div>
+
+<div id="controls">
+  <button class="btn violet" id="clearBtn" title="Optional rewarded ad">✨ Clear<span class="long"> lowest</span> · Ad</button>
+  <button class="btn ghost" id="themeBtn">🎨<span class="long"> Themes</span></button>
+  <div id="dpad">
+    <button class="dbtn" data-dir="left" title="Left">◀</button>
+    <button class="dbtn" data-dir="up" title="Up">▲</button>
+    <button class="dbtn" data-dir="down" title="Down">▼</button>
+    <button class="dbtn" data-dir="right" title="Right">▶</button>
+  </div>
+</div>
+
+<div class="overlay" id="menuOverlay">
+  <div class="panel">
+    <h1>2048 AURORA</h1>
+    <div class="tagline">Merge glowing tiles beneath the northern lights.<br>Reach the <b>2048</b> tile — then keep going!</div>
+    <button class="btn" id="playBtn">▶&nbsp; Play</button>
+    <button class="btn ghost" id="newBtn">⟳&nbsp; New Game</button>
+    <button class="btn ghost" id="menuThemeBtn">🎨&nbsp; Aurora Themes</button>
+    <div class="dailybox" id="menuDaily"></div>
+    <div class="howto">
+      <b>How to play</b><br>
+      • Swipe, use arrow keys / WASD, or tap the arrows to slide all tiles.<br>
+      • Equal tiles merge into one — 2+2=4, 4+4=8 … up to 2048 and beyond.<br>
+      • A new tile (2, sometimes 4) appears after every move that changes the board.<br>
+      • <b>Undo is free and unlimited.</b> Reach 512 / 1024 / 2048 / 4096 to unlock new aurora skies.
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="themeOverlay">
+  <div class="panel">
+    <h2>🎨 Aurora Themes</h2>
+    <div class="tagline">Reach bigger tiles to unlock new skies.</div>
+    <div class="themes" id="themeGrid"></div>
+    <button class="btn ghost" id="themeCloseBtn">Close</button>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay">
+  <div class="panel">
+    <h2>🌌 You reached 2048!</h2>
+    <div class="tagline">The aurora blazes overhead. How far can you go?</div>
+    <div class="bigscore" id="winScore">0</div>
+    <button class="btn" id="keepGoingBtn">✦&nbsp; Keep Going</button>
+    <button class="btn ghost" id="winNewBtn">⟳&nbsp; New Game</button>
+    <button class="btn ghost" id="winMenuBtn">Menu</button>
+  </div>
+</div>
+
+<div class="overlay" id="overOverlay">
+  <div class="panel">
+    <h2>❄️ No moves left</h2>
+    <div class="tagline">The lights fade… this time.</div>
+    <div class="bigscore" id="overScore">0</div>
+    <div class="tagline" id="overBest"></div>
+    <button class="btn violet" id="reviveBtn">✨ Revive · Ad <small>(clears smallest tiles)</small></button>
+    <button class="btn" id="overUndoBtn">↩&nbsp; Undo last move (free)</button>
+    <button class="btn ghost" id="overNewBtn">⟳&nbsp; New Game</button>
+    <button class="btn ghost" id="overMenuBtn">Menu</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+'use strict';
+/* ================================================================
+   2048 AURORA: MERGE TILES
+   Classic 2048 under the northern lights. Single file, procedural
+   art + audio, no assets. Pure logic first (unit-testable), then
+   save, SDK, audio, rendering and UI.
+   ================================================================ */
+
+/* ================= PURE LOGIC ================= */
+const SIZE = 4;
+function emptyBoard() { return Array.from({length: SIZE}, () => Array(SIZE).fill(0)); }
+function cloneBoard(b) { return b.map(r => r.slice()); }
+function boardsEqual(a, b) {
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (a[r][c] !== b[r][c]) return false;
+  return true;
+}
+/* Slide one line toward index 0, merging equal neighbours once.
+   A tile created by a merge never merges again in the same move. */
+function slideLine(line) {
+  const vals = line.filter(v => v !== 0);
+  const out = []; let gained = 0; const merges = [];
+  for (let i = 0; i < vals.length; i++) {
+    if (i + 1 < vals.length && vals[i] === vals[i + 1]) {
+      const v = vals[i] * 2; out.push(v); gained += v; merges.push(v); i++;
+    } else out.push(vals[i]);
+  }
+  while (out.length < SIZE) out.push(0);
+  return { line: out, gained, merges };
+}
+/* Coordinates of each line in slide order for a direction. */
+function lineCoords(dir) {
+  const lines = [];
+  for (let i = 0; i < SIZE; i++) {
+    const line = [];
+    for (let j = 0; j < SIZE; j++) {
+      if (dir === 'left') line.push([i, j]);
+      else if (dir === 'right') line.push([i, SIZE - 1 - j]);
+      else if (dir === 'up') line.push([j, i]);
+      else if (dir === 'down') line.push([SIZE - 1 - j, i]);
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+/* Pure board move. Returns {board, moved, gained, merges:[values]}. */
+function moveBoard(board, dir) {
+  const next = emptyBoard(); let gained = 0; const merges = [];
+  for (const coords of lineCoords(dir)) {
+    const res = slideLine(coords.map(([r, c]) => board[r][c]));
+    gained += res.gained; merges.push(...res.merges);
+    coords.forEach(([r, c], k) => { next[r][c] = res.line[k]; });
+  }
+  return { board: next, moved: !boardsEqual(board, next), gained, merges };
+}
+function emptyCells(board) {
+  const cells = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
+    if (board[r][c] === 0) cells.push([r, c]);
+  return cells;
+}
+/* Spawn fairness: 2 with 90%, 4 with 10%, uniform empty cell.
+   Mutates board; returns {r,c,value} or null when full. */
+function spawnTile(board, rng) {
+  const cells = emptyCells(board);
+  if (!cells.length) return null;
+  const rand = rng || Math.random;
+  const [r, c] = cells[Math.floor(rand() * cells.length)];
+  const value = rand() < 0.9 ? 2 : 4;
+  board[r][c] = value;
+  return { r, c, value };
+}
+function maxTile(board) {
+  let m = 0;
+  for (const row of board) for (const v of row) if (v > m) m = v;
+  return m;
+}
+function hasMoves(board) {
+  if (emptyCells(board).length) return true;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (c + 1 < SIZE && board[r][c] === board[r][c + 1]) return true;
+    if (r + 1 < SIZE && board[r][c] === board[r + 1][c]) return true;
+  }
+  return false;
+}
+function isGameOver(board) { return !hasMoves(board); }
+function hasWon(board) { return maxTile(board) >= 2048; }
+
+/* ================= THEMES ================= */
+const THEMES = [
+  { id: 'classic', name: 'Classic Aurora', unlock: 0,
+    sky: ['#03061c', '#071233', '#0a2a4a'], ribbons: ['#2bff9e', '#25e6c8', '#3fa9ff', '#8a6bff', '#ff7ad9'],
+    hueStart: 150, hueStep: 24, mountain: '#0a1830', mountain2: '#060f22', snow: '#dceeff' },
+  { id: 'violet', name: 'Violet Storm', unlock: 512,
+    sky: ['#0d0424', '#1c0a44', '#33105e'], ribbons: ['#b18cff', '#ff7ad9', '#7a5cff', '#ff9de2', '#4dd8ff'],
+    hueStart: 262, hueStep: 20, mountain: '#170b36', mountain2: '#0e0624', snow: '#f2e4ff' },
+  { id: 'dawn', name: 'Solar Dawn', unlock: 1024,
+    sky: ['#120a2e', '#33164d', '#6e2a4d'], ribbons: ['#ffd76e', '#ff9a5c', '#ff6e9a', '#c86bff', '#5ffbc4'],
+    hueStart: 38, hueStep: 22, mountain: '#241038', mountain2: '#170a2a', snow: '#ffe9d6' },
+  { id: 'space', name: 'Deep Space', unlock: 2048,
+    sky: ['#010208', '#040818', '#081228'], ribbons: ['#4dd8ff', '#2b6bff', '#8a6bff', '#25e6c8', '#e8f6ff'],
+    hueStart: 196, hueStep: 18, mountain: '#050c1c', mountain2: '#03060f', snow: '#cfe8ff' },
+  { id: 'prism', name: 'Prism Aurora', unlock: 4096,
+    sky: ['#060418', '#101038', '#1c1450'], ribbons: ['#ff5c7a', '#ffb35c', '#f7ff5c', '#5cff8a', '#5cc8ff', '#c85cff'],
+    hueStart: 0, hueStep: 36, mountain: '#0d0a2e', mountain2: '#07051c', snow: '#ffffff' },
+];
+function unlockedThemeIds(maxTileEver) {
+  return THEMES.filter(t => maxTileEver >= t.unlock).map(t => t.id);
+}
+function themeById(id) { return THEMES.find(t => t.id === id) || THEMES[0]; }
+
+/* ================= DAILY CHALLENGE ================= */
+function hashStr(s) { // FNV-1a, deterministic across devices
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+function dateStr(d) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function todayStr() { return dateStr(new Date()); }
+function yesterdayStr() { const d = new Date(); d.setDate(d.getDate() - 1); return dateStr(d); }
+/* Date-seeded target: same for every player on the same day. */
+function dailyChallenge(ds) {
+  const h = hashStr('aurora2048:' + ds);
+  const kind = h % 3;
+  if (kind === 1) {
+    const targets = [3000, 5000, 8000, 5000, 12000, 3000];
+    const target = targets[(h >>> 3) % targets.length];
+    return { date: ds, type: 'score', target, bonus: 300 + (h >>> 6) % 5 * 100,
+             label: 'Score ' + target.toLocaleString('en-US') + ' points today' };
+  }
+  const targets = [128, 256, 256, 512, 128, 256];
+  const target = targets[(h >>> 3) % targets.length];
+  return { date: ds, type: 'tile', target, bonus: 300 + (h >>> 6) % 5 * 100,
+           label: 'Reach a ' + target + ' tile today' };
+}
+function dailyMet(challenge, board, score) {
+  return challenge.type === 'tile' ? maxTile(board) >= challenge.target
+                                   : score >= challenge.target;
+}
+
+/* ================= SAVE ================= */
+const SAVE_KEY = 'aurora2048SaveV1';
+function defaultSave() {
+  return { board: null, score: 0, best: 0, moves: 0, wonShown: false,
+           theme: 'classic', maxTileEver: 0, music: true, sfx: true,
+           dailyDoneDate: '', dailyStreak: 0, lastDailyDate: '' };
+}
+let save = defaultSave();
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+  } catch (e) { /* storage unavailable: session-only play */ }
+  if (!unlockedThemeIds(save.maxTileEver).includes(save.theme)) save.theme = 'classic';
+}
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  if (CG.ready && CG.sdk.data) {
+    try { CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+}
+
+/* ================= CRAZYGAMES SDK (swappable block) =================
+   Replace this object + the <script> tag in <head> to ship on
+   another portal. Gameplay code only calls CG.gameplayStart /
+   CG.gameplayStop / CG.midgame / CG.rewarded. Absent or disabled
+   SDK => every hook no-ops; rewarded rewards grant locally. */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try { // adopt cloud save only when there is no local progress
+        if (s.data && !save.board && save.best === 0) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); onSaveAdopted(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled */ }
+  },
+  gameplayStart() {
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  /* Midgame ad at a natural break (restart). No-op without SDK. */
+  midgame() {
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: finish, adError: finish,
+        });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000); // never trap the player
+    });
+  },
+  /* Rewarded ad. Resolves true if earned. Without SDK the reward
+     is granted directly so the button never feels dead locally. */
+  rewarded() {
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= AUDIO (procedural WebAudio, zero assets) =================
+   Ambient piano: slow arpeggio over Am7–Fmaj7–Cmaj7–G6 pads.
+   SFX: merge pitch rises with tile value. Separate music/SFX
+   toggles (persisted), starts on first interaction, pauses when
+   the tab is hidden, ducks/stops during ads. */
+const Sound = {
+  ctx: null, master: null, musicGain: null, sfxGain: null, adMuted: false,
+  ensure() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
+      Music.maybeStart(); return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.connect(this.master);
+      this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.master);
+      this.refreshGains();
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  refreshGains() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musicGain.gain.setTargetAtTime(save.music && !this.adMuted ? 0.5 : 0, t, 0.15);
+    this.sfxGain.gain.setTargetAtTime(save.sfx && !this.adMuted ? 0.9 : 0, t, 0.05);
+  },
+  setAdMute(m) { this.adMuted = m; this.refreshGains(); if (m) Music.stop(); else Music.maybeStart(); },
+  tone(freq, dur, type, vol, delay, slideTo, dest) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(dest || this.sfxGain);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  /* soft piano-ish note: fundamental + quiet harmonics, long decay */
+  piano(freq, vol, delay) {
+    if (!this.ctx) return;
+    this.tone(freq, 2.6, 'sine', vol, delay, null, this.musicGain);
+    this.tone(freq * 2, 1.4, 'sine', vol * 0.35, delay, null, this.musicGain);
+    this.tone(freq * 3, 0.7, 'triangle', vol * 0.12, delay, null, this.musicGain);
+  },
+  pad(freqs, dur) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    for (const f of freqs) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      const flt = this.ctx.createBiquadFilter();
+      o.type = 'triangle'; o.frequency.value = f;
+      flt.type = 'lowpass'; flt.frequency.value = 900;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.035, t0 + dur * 0.35);
+      g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(flt); flt.connect(g); g.connect(this.musicGain);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+  },
+  click() { this.tone(660, 0.08, 'sine', 0.12); },
+  slide() { this.tone(240, 0.13, 'sine', 0.05, 0, 330); },
+  spawn() { this.tone(520, 0.16, 'sine', 0.06, 0, 780); },
+  merge(value) { // pitch climbs with tile value: 4 -> low, 2048 -> high chime
+    const step = Math.min(11, Math.log2(value) - 2);
+    const f = 392 * Math.pow(2, step / 12);
+    this.tone(f, 0.35, 'sine', 0.22);
+    this.tone(f * 2, 0.28, 'sine', 0.1, 0.02);
+    if (value >= 512) this.tone(f * 3, 0.4, 'sine', 0.07, 0.05);
+  },
+  undoSfx() { this.tone(520, 0.14, 'sine', 0.1, 0, 340); },
+  clearSfx() { [880, 1174.7, 1568].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.14, i * 0.07)); },
+  win() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.piano(f, 0.2, i * 0.13)); },
+  over() { [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, 0.5, 'sine', 0.14, i * 0.17)); },
+  unlock() { [659.25, 987.77, 1318.5].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.15, i * 0.09)); },
+};
+const Music = {
+  timer: null, step: 0,
+  chords: [ // Am7, Fmaj7, Cmaj7, G6 — minor/major-7 ambient loop
+    [220.00, 261.63, 329.63, 392.00],
+    [174.61, 220.00, 261.63, 329.63],
+    [261.63, 329.63, 392.00, 493.88],
+    [196.00, 246.94, 293.66, 329.63],
+  ],
+  arp: [0, 2, 1, 3, 2, 1, 2, 3], // gentle arpeggio pattern per chord
+  maybeStart() {
+    if (!Sound.ctx || !save.music || Sound.adMuted || document.hidden || this.timer) return;
+    this.tick();
+    this.timer = setInterval(() => this.tick(), 720);
+  },
+  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } },
+  refresh() { if (save.music) this.maybeStart(); else this.stop(); Sound.refreshGains(); },
+  tick() {
+    if (!Sound.ctx || Sound.adMuted) return;
+    const chord = this.chords[Math.floor(this.step / 8) % 4];
+    if (this.step % 8 === 0) Sound.pad(chord, 6.2);
+    const idx = this.arp[this.step % 8];
+    Sound.piano(chord[idx] * 2, 0.11, 0);
+    if (this.step % 4 === 2) Sound.piano(chord[(idx + 2) % 4] * 2, 0.05, 0.36);
+    this.step++;
+  },
+};
+
+/* ================= GAME STATE ================= */
+const $ = id => document.getElementById(id);
+const G = {
+  state: 'menu',           // menu | playing | themes | won | over
+  returnState: 'menu',
+  tiles: [], nextId: 1, score: 0, moves: 0, wonShown: false,
+  history: [], anim: null, queuedDir: null, rng: Math.random,
+  sessionStart: Date.now(), lastMidgame: Date.now(), adBusy: false,
+  shakeT: 0,
+};
+const MIDGAME_CAP_MS = 45000; // at most one midgame ad per 45s
+const HUD_MIN_WIDTH = 348;    // one-row HUD fits a 360px viewport
+
+function boardFromTiles() {
+  const b = emptyBoard();
+  for (const t of G.tiles) if (!t.consumed) b[t.r][t.c] = t.pendingValue || t.v;
+  return b;
+}
+function tilesFromBoard(board) {
+  G.tiles = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
+    if (board[r][c]) G.tiles.push(makeTile(board[r][c], r, c));
+}
+function makeTile(v, r, c) {
+  return { id: G.nextId++, v, r, c, fromR: r, fromC: c,
+           pendingValue: 0, consumed: false, popT: 0, bornT: 0 };
+}
+function snapshot() {
+  return { board: boardFromTiles(), score: G.score, moves: G.moves, wonShown: G.wonShown };
+}
+function pushHistory() {
+  G.history.push(snapshot());
+  if (G.history.length > 1000) G.history.shift();
+}
+function saveCurrent() {
+  save.board = G.tiles.length ? boardFromTiles() : null;
+  save.score = G.score; save.moves = G.moves; save.wonShown = G.wonShown;
+  if (G.score > save.best) save.best = G.score;
+  persist(); updateHUD();
+}
+function validBoard(b) {
+  return Array.isArray(b) && b.length === SIZE &&
+    b.every(row => Array.isArray(row) && row.length === SIZE &&
+      row.every(v => Number.isInteger(v) && (v === 0 || (v >= 2 && (v & (v - 1)) === 0))));
+}
+
+function newGame() {
+  G.tiles = []; G.score = 0; G.moves = 0; G.wonShown = false;
+  G.history = []; G.anim = null; G.queuedDir = null;
+  const b = emptyBoard();
+  spawnTile(b, G.rng); spawnTile(b, G.rng);
+  tilesFromBoard(b);
+  for (const t of G.tiles) t.bornT = performance.now();
+  G.state = 'playing';
+  hideOverlays(); saveCurrent(); updateDailyUI();
+}
+function startPlay() { // Play / Continue from menu
+  Sound.ensure(); Sound.click();
+  if (!G.tiles.length) { newGame(); }
+  else { G.state = 'playing'; hideOverlays(); updateHUD(); }
+  CG.gameplayStart();
+}
+function toMenu() {
+  if (G.state === 'playing') saveCurrent();
+  G.state = 'menu'; CG.gameplayStop();
+  $('playBtn').textContent = G.tiles.length ? '▶  Continue' : '▶  Play';
+  updateDailyUI(); showOverlay('menuOverlay');
+}
+
+/* Identity-tracking move: same rules as moveBoard, but each tile
+   object gets a slide target so the renderer can animate it. */
+function computeTileMove(dir) {
+  const byCell = {};
+  for (const t of G.tiles) byCell[t.r + ',' + t.c] = t;
+  let moved = false, gained = 0; const merges = [];
+  const plan = []; // {tile, r, c, consumed, pendingValue}
+  for (const coords of lineCoords(dir)) {
+    const lineTiles = coords.map(([r, c]) => byCell[r + ',' + c]).filter(Boolean);
+    let slot = 0, lastPlaced = null;
+    for (const t of lineTiles) {
+      if (lastPlaced && !lastPlaced.merged && lastPlaced.tile.v === t.v) {
+        const [r, c] = coords[slot - 1];
+        plan.push({ tile: t, r, c, consumed: true, pendingValue: 0 });
+        lastPlaced.pendingValue = t.v * 2; lastPlaced.merged = true;
+        gained += t.v * 2; merges.push(t.v * 2); moved = true;
+      } else {
+        const [r, c] = coords[slot];
+        plan.push({ tile: t, r, c, consumed: false, pendingValue: 0 });
+        lastPlaced = plan[plan.length - 1]; lastPlaced.merged = false;
+        if (r !== t.r || c !== t.c) moved = true;
+        slot++;
+      }
+    }
+  }
+  return { moved, gained, merges, plan };
+}
+
+function doMove(dir) {
+  if (G.state !== 'playing') return false;
+  if (G.anim) { G.queuedDir = dir; return false; }
+  const res = computeTileMove(dir);
+  if (!res.moved) { G.shakeT = performance.now(); return false; } // no spawn, no snapshot
+  pushHistory();
+  for (const p of res.plan) {
+    p.tile.fromR = p.tile.r; p.tile.fromC = p.tile.c;
+    p.tile.r = p.r; p.tile.c = p.c;
+    p.tile.consumed = p.consumed; p.tile.pendingValue = p.pendingValue;
+  }
+  G.score += res.gained; G.moves++;
+  if (G.score > save.best) save.best = G.score;
+  G.anim = { start: performance.now(), dur: 150, merges: res.merges };
+  Sound.slide(); updateHUD();
+  return true;
+}
+function finalizeAnimation() {
+  if (!G.anim) return;
+  const merges = G.anim.merges; G.anim = null;
+  const now = performance.now();
+  G.tiles = G.tiles.filter(t => !t.consumed);
+  for (const t of G.tiles) {
+    t.fromR = t.r; t.fromC = t.c;
+    if (t.pendingValue) { t.v = t.pendingValue; t.pendingValue = 0; t.popT = now; }
+  }
+  // spawn exactly one tile, only because the board changed
+  const b = boardFromTiles();
+  const spawned = spawnTile(b, G.rng);
+  if (spawned) {
+    const t = makeTile(spawned.value, spawned.r, spawned.c);
+    t.bornT = now; G.tiles.push(t); Sound.spawn();
+  }
+  if (merges.length) Sound.merge(Math.max(...merges));
+  afterBoardChange(merges);
+  if (G.queuedDir && G.state === 'playing') {
+    const d = G.queuedDir; G.queuedDir = null; doMove(d);
+  } else G.queuedDir = null;
+}
+/* Theme unlocks, daily target, win / game-over after any change. */
+function afterBoardChange(merges) {
+  const board = boardFromTiles();
+  const mt = maxTile(board);
+  if (mt > save.maxTileEver) {
+    const before = unlockedThemeIds(save.maxTileEver);
+    save.maxTileEver = mt;
+    for (const t of THEMES)
+      if (t.unlock > 0 && mt >= t.unlock && !before.includes(t.id)) {
+        toast('🎨 New theme unlocked: ' + t.name + '!'); Sound.unlock();
+      }
+  }
+  checkDaily(board);
+  saveCurrent();
+  if (!G.wonShown && mt >= 2048) {
+    G.wonShown = true; G.state = 'won'; CG.gameplayStop();
+    $('winScore').textContent = G.score.toLocaleString('en-US');
+    showOverlay('winOverlay'); Sound.win(); saveCurrent();
+  } else if (isGameOver(board)) {
+    G.state = 'over'; CG.gameplayStop();
+    $('overScore').textContent = G.score.toLocaleString('en-US');
+    $('overBest').textContent = 'Best: ' + save.best.toLocaleString('en-US') +
+      ' · Biggest tile: ' + mt;
+    showOverlay('overOverlay'); Sound.over();
+  }
+  updateHUD();
+}
+function checkDaily(board) {
+  const today = todayStr();
+  if (save.dailyDoneDate === today) return;
+  const ch = dailyChallenge(today);
+  if (!dailyMet(ch, board, G.score)) return;
+  save.dailyDoneDate = today;
+  save.dailyStreak = (save.lastDailyDate === yesterdayStr()) ? save.dailyStreak + 1 : 1;
+  save.lastDailyDate = today;
+  G.score += ch.bonus;
+  if (G.score > save.best) save.best = G.score;
+  toast('✦ Daily target complete! +' + ch.bonus + ' · 🔥 ' + save.dailyStreak + ' day streak');
+  Sound.clearSfx(); updateDailyUI();
+}
+
+/* Free, unlimited undo: restores the exact prior board + score. */
+function undo() {
+  finalizeAnimation();
+  if (!G.history.length) { toast('Nothing to undo'); return false; }
+  const s = G.history.pop();
+  tilesFromBoard(s.board);
+  G.score = s.score; G.moves = s.moves; G.wonShown = s.wonShown;
+  G.state = 'playing'; hideOverlays(); CG.gameplayStart();
+  Sound.undoSfx(); saveCurrent(); updateHUD();
+  return true;
+}
+/* Restart with a frequency-capped midgame ad at the natural break. */
+async function requestRestart() {
+  finalizeAnimation();
+  Sound.ensure();
+  const now = Date.now();
+  if (G.moves >= 3 && now - G.lastMidgame >= MIDGAME_CAP_MS && !G.adBusy) {
+    G.adBusy = true; G.lastMidgame = now; CG.gameplayStop();
+    try { await CG.midgame(); } catch (e) {}
+    G.adBusy = false;
+  }
+  newGame(); CG.gameplayStart();
+}
+/* Rewarded: clear the single lowest tile (undo stays free). */
+async function clearLowest() {
+  finalizeAnimation();
+  if (G.state !== 'playing' || G.adBusy) return false;
+  if (G.tiles.length < 2) { toast('Nothing worth clearing yet'); return false; }
+  Sound.ensure(); G.adBusy = true;
+  let ok = false;
+  try { ok = await CG.rewarded(); } catch (e) {}
+  G.adBusy = false;
+  if (!ok) { toast('Ad not completed — no tile cleared'); return false; }
+  pushHistory();
+  let lowest = G.tiles[0];
+  for (const t of G.tiles) if (t.v <= lowest.v) lowest = t;
+  G.tiles = G.tiles.filter(t => t !== lowest);
+  toast('✨ Cleared a ' + lowest.v + ' tile');
+  Sound.clearSfx(); saveCurrent(); updateHUD();
+  return true;
+}
+/* Rewarded revive on game over: clears every smallest tile. */
+async function revive() {
+  if (G.state !== 'over' || G.adBusy) return false;
+  Sound.ensure(); G.adBusy = true;
+  let ok = false;
+  try { ok = await CG.rewarded(); } catch (e) {}
+  G.adBusy = false;
+  if (!ok) { toast('Ad not completed — no revive'); return false; }
+  pushHistory();
+  const min = Math.min(...G.tiles.map(t => t.v));
+  const removed = G.tiles.filter(t => t.v === min).length;
+  G.tiles = G.tiles.filter(t => t.v !== min);
+  G.state = 'playing'; hideOverlays(); CG.gameplayStart();
+  toast('✨ Revived! Cleared ' + removed + ' × ' + min + ' tiles');
+  Sound.clearSfx(); saveCurrent(); updateHUD();
+  return true;
+}
+function selectTheme(id) {
+  const t = themeById(id);
+  if (save.maxTileEver < t.unlock) {
+    toast('🔒 Reach a ' + t.unlock + ' tile to unlock ' + t.name);
+    return false;
+  }
+  save.theme = t.id; persist(); buildThemeCards();
+  toast('🎨 ' + t.name); Sound.click();
+  return true;
+}
+
+/* ================= LAYOUT (effective-viewport, crop-safe) =================
+   Some portals embed in a fixed iframe a phone browser center-crops
+   instead of scaling. If the iframe is much wider than the device
+   screen on a touch device, lay out for the device width and center
+   that viewport inside the iframe, so the visible crop shows the
+   whole game. Nothing essential sits at the extreme edges. */
+const canvas = $('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, VIEW_OX = 0;
+const L = { boardX: 0, boardY: 0, boardSize: 300, cell: 70, gap: 8 };
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const rawW = window.innerWidth, rawH = window.innerHeight;
+  const screenW = (window.screen && window.screen.width) || rawW;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  W = (coarse && rawW > screenW * 1.15) ? Math.max(300, screenW) : rawW;
+  H = rawH;
+  VIEW_OX = Math.round((rawW - W) / 2);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.style.left = VIEW_OX + 'px'; canvas.style.top = '0px';
+  for (const id of ['hud', 'subbar', 'controls']) {
+    const el = $(id);
+    if (el && el.style) { el.style.left = VIEW_OX + 'px'; el.style.width = W + 'px'; el.style.right = 'auto'; }
+  }
+  const overlays = document.querySelectorAll ? document.querySelectorAll('.overlay') : [];
+  overlays.forEach(el => {
+    if (el && el.style) { el.style.left = VIEW_OX + 'px'; el.style.width = W + 'px'; el.style.right = 'auto'; }
+  });
+  const top = 90, bottom = 66; // HUD + subbar / controls reserves
+  L.boardSize = Math.max(220, Math.min(W - 28, H - top - bottom, 540));
+  L.boardX = Math.round((W - L.boardSize) / 2);
+  L.boardY = Math.round(top + Math.max(0, (H - top - bottom - L.boardSize) / 2));
+  L.gap = Math.max(6, L.boardSize * 0.026);
+  L.cell = (L.boardSize - L.gap * (SIZE + 1)) / SIZE;
+}
+function cellXY(r, c) {
+  return { x: L.boardX + L.gap + c * (L.cell + L.gap),
+           y: L.boardY + L.gap + r * (L.cell + L.gap) };
+}
+
+/* ================= RENDERING: aurora night sky ================= */
+const stars = [];
+{ let seed = 1234567;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let i = 0; i < 170; i++)
+    stars.push({ x: rnd(), y: rnd() * 0.72, r: 0.6 + rnd() * 1.7, ph: rnd() * 6.28, sp: 0.6 + rnd() * 1.8 });
+}
+const peaksBack = [0.62,0.52,0.66,0.46,0.60,0.50,0.68,0.55,0.63,0.48,0.61,0.54,0.65];
+const peaksFront = [0.80,0.70,0.84,0.66,0.78,0.72,0.86,0.69,0.81,0.74,0.83,0.71,0.79];
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+function drawSky(now) {
+  const th = themeById(save.theme);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // stars
+  for (const s of stars) {
+    const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now / 900 * s.sp + s.ph));
+    ctx.globalAlpha = tw; ctx.fillStyle = '#eaf6ff';
+    ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // moon with halo (kept away from the extreme edge)
+  const mx = W - Math.max(56, W * 0.09), my = Math.max(104, H * 0.14), mr = Math.min(26, W * 0.045 + 8);
+  const halo = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 3.4);
+  halo.addColorStop(0, 'rgba(220,240,255,0.35)'); halo.addColorStop(1, 'rgba(220,240,255,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(mx, my, mr * 3.4, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#f4faff'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(180,205,230,0.55)';
+  ctx.beginPath(); ctx.arc(mx - mr * 0.32, my - mr * 0.18, mr * 0.18, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.arc(mx + mr * 0.28, my + mr * 0.34, mr * 0.13, 0, 6.283); ctx.fill();
+  // aurora ribbons: layered translucent sine curtains with rays
+  ctx.globalCompositeOperation = 'lighter';
+  const cols = th.ribbons;
+  for (let i = 0; i < cols.length; i++) {
+    const baseY = H * (0.05 + i * 0.045);
+    const amp = H * (0.035 + 0.012 * Math.sin(now / 4200 + i));
+    const depth = H * (0.30 - i * 0.028);
+    const grad = ctx.createLinearGradient(0, baseY, 0, baseY + depth);
+    grad.addColorStop(0, hexA(cols[i], 0.34));
+    grad.addColorStop(0.55, hexA(cols[i], 0.13));
+    grad.addColorStop(1, hexA(cols[i], 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    for (let x = -20; x <= W + 20; x += 14) {
+      const y = baseY + Math.sin(x / W * 4.4 + now / 2600 + i * 1.35) * amp
+                      + Math.sin(x / W * 9.1 - now / 3400 + i) * amp * 0.35;
+      if (x === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let x = W + 20; x >= -20; x -= 14) {
+      const y = baseY + depth + Math.sin(x / W * 4.4 + now / 2600 + i * 1.35) * amp * 0.7;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+    // vertical rays shimmering inside the curtain
+    ctx.globalAlpha = 0.10;
+    ctx.strokeStyle = cols[i]; ctx.lineWidth = 5;
+    for (let x = 8; x < W; x += 26) {
+      const sway = Math.sin(x / W * 4.4 + now / 2600 + i * 1.35) * amp;
+      const shimmer = 0.5 + 0.5 * Math.sin(now / 1100 + x * 0.05 + i * 2);
+      ctx.globalAlpha = 0.05 + 0.09 * shimmer;
+      ctx.beginPath();
+      ctx.moveTo(x, baseY + sway);
+      ctx.lineTo(x + sway * 0.25, baseY + sway + depth * (0.55 + 0.3 * shimmer));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // snowy mountain silhouettes + snowfield
+  drawMountains(peaksBack, th.mountain, th.snow, 0.5);
+  drawMountains(peaksFront, th.mountain2, th.snow, 0.85);
+  const snowG = ctx.createLinearGradient(0, H * 0.9, 0, H);
+  snowG.addColorStop(0, 'rgba(200,230,255,0.10)'); snowG.addColorStop(1, 'rgba(220,242,255,0.28)');
+  ctx.fillStyle = snowG; ctx.fillRect(0, H * 0.9, W, H * 0.1);
+}
+function drawMountains(peaks, color, snow, snowAlpha) {
+  const n = peaks.length;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(-10, H);
+  peaks.forEach((p, i) => ctx.lineTo((i / (n - 1)) * (W + 20) - 10, p * H));
+  ctx.lineTo(W + 10, H); ctx.closePath(); ctx.fill();
+  // snow caps on the peaks
+  ctx.fillStyle = snow; ctx.globalAlpha = snowAlpha;
+  peaks.forEach((p, i) => {
+    if (i === 0 || i === n - 1) return;
+    if (p > peaks[i - 1] || p > peaks[i + 1]) return; // only local summits
+    const x = (i / (n - 1)) * (W + 20) - 10, y = p * H, s = Math.min(26, W * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(x - s, y + s * 0.85); ctx.lineTo(x, y); ctx.lineTo(x + s, y + s * 0.85);
+    ctx.lineTo(x + s * 0.35, y + s * 0.62); ctx.lineTo(x, y + s * 0.95); ctx.lineTo(x - s * 0.4, y + s * 0.6);
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+function tileColors(v) {
+  const th = themeById(save.theme);
+  const e = Math.max(1, Math.log2(v));
+  const hue = ((th.hueStart + (e - 1) * th.hueStep) % 360 + 360) % 360;
+  const light = Math.max(38, 66 - e * 2.2);
+  return { top: 'hsl(' + hue + ',88%,' + (light + 9) + '%)',
+           bottom: 'hsl(' + ((hue + 42) % 360) + ',88%,' + light + '%)',
+           glow: 'hsla(' + hue + ',95%,65%,0.75)' };
+}
+function drawBoard(now) {
+  let shakeX = 0;
+  if (G.shakeT && now - G.shakeT < 220)
+    shakeX = Math.sin((now - G.shakeT) / 22) * 4 * (1 - (now - G.shakeT) / 220);
+  ctx.save(); ctx.translate(shakeX, 0);
+  // glassy panel
+  ctx.shadowColor = 'rgba(60,200,255,0.35)'; ctx.shadowBlur = 34;
+  roundRect(L.boardX, L.boardY, L.boardSize, L.boardSize, 18);
+  ctx.fillStyle = 'rgba(7,13,38,0.72)'; ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(130,225,255,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // empty cells
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    const { x, y } = cellXY(r, c);
+    roundRect(x, y, L.cell, L.cell, 12);
+    ctx.fillStyle = 'rgba(160,210,255,0.08)'; ctx.fill();
+  }
+  // tiles (sliding / popping / spawning)
+  let prog = 1;
+  if (G.anim) {
+    prog = Math.min(1, (now - G.anim.start) / G.anim.dur);
+    if (prog >= 1) finalizeAnimation();
+  }
+  const ease = 1 - Math.pow(1 - prog, 3);
+  const ordered = G.tiles.slice().sort((a, b) => (a.consumed ? 0 : 1) - (b.consumed ? 0 : 1));
+  for (const t of ordered) {
+    const fr = t.fromR + (t.r - t.fromR) * ease;
+    const fc = t.fromC + (t.c - t.fromC) * ease;
+    const x = L.boardX + L.gap + fc * (L.cell + L.gap);
+    const y = L.boardY + L.gap + fr * (L.cell + L.gap);
+    let scale = 1;
+    if (t.bornT && now - t.bornT < 190) scale = 0.3 + 0.7 * ((now - t.bornT) / 190);
+    if (t.popT && now - t.popT < 200) scale = 1 + 0.16 * Math.sin(Math.PI * (now - t.popT) / 200);
+    const size = L.cell * scale, off = (L.cell - size) / 2;
+    const col = tileColors(t.v);
+    if (t.v >= 128) { ctx.shadowColor = col.glow; ctx.shadowBlur = t.v >= 1024 ? 30 : 18; }
+    const grad = ctx.createLinearGradient(x, y + off, x, y + off + size);
+    grad.addColorStop(0, col.top); grad.addColorStop(1, col.bottom);
+    roundRect(x + off, y + off, size, size, 12);
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    // glossy highlight
+    roundRect(x + off + 3, y + off + 3, size - 6, size * 0.42, 9);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+    const label = String(t.v);
+    const fs = L.cell * (label.length <= 2 ? 0.44 : label.length === 3 ? 0.38 : label.length === 4 ? 0.31 : 0.25);
+    ctx.font = '900 ' + Math.round(fs * scale) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(4,20,40,0.35)';
+    ctx.fillText(label, x + L.cell / 2, y + L.cell / 2 + 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label, x + L.cell / 2, y + L.cell / 2);
+  }
+  ctx.restore();
+}
+function frame() {
+  const now = performance.now();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky(now);
+  drawBoard(now);
+  requestAnimationFrame(frame);
+}
+
+/* ================= UI ================= */
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function showOverlay(id) {
+  hideOverlays(); $(id).classList.add('show');
+}
+function hideOverlays() {
+  for (const id of ['menuOverlay', 'themeOverlay', 'winOverlay', 'overOverlay'])
+    $(id).classList.remove('show');
+}
+function updateHUD() {
+  $('scoreVal').textContent = G.score.toLocaleString('en-US');
+  $('bestVal').textContent = Math.max(save.best, G.score).toLocaleString('en-US');
+  $('undoBtn').disabled = !G.history.length;
+  $('musicBtn').classList.toggle('off', !save.music);
+  $('sfxBtn').classList.toggle('off', !save.sfx);
+}
+function updateDailyUI() {
+  const ch = dailyChallenge(todayStr());
+  const done = save.dailyDoneDate === todayStr();
+  const streak = save.dailyStreak > 0 ? ' · 🔥 ' + save.dailyStreak : '';
+  $('dailyChip').innerHTML = done
+    ? '✦ Daily target complete ✓' + streak + ' · new target tomorrow'
+    : '✦ Daily: <b>' + ch.label + '</b> · +' + ch.bonus + streak;
+  $('menuDaily').innerHTML = done
+    ? '✦ Daily target complete ✓ · 🔥 ' + save.dailyStreak + ' day streak<br>Come back tomorrow for a new target!'
+    : '✦ <b>Daily target:</b> ' + ch.label + ' → +' + ch.bonus + ' bonus' +
+      (save.dailyStreak ? ' · 🔥 ' + save.dailyStreak + ' day streak' : '');
+}
+function buildThemeCards() {
+  const grid = $('themeGrid');
+  grid.innerHTML = '';
+  for (const t of THEMES) {
+    const unlocked = save.maxTileEver >= t.unlock;
+    const card = document.createElement('div');
+    card.className = 'themeCard' + (save.theme === t.id ? ' sel' : '') + (unlocked ? '' : ' locked');
+    card.style.background = 'linear-gradient(140deg,' + t.sky[2] + ',' + t.sky[0] + ' 70%),' +
+      'linear-gradient(90deg,' + t.ribbons.join(',') + ')';
+    card.style.boxShadow = 'inset 0 -14px 22px ' + hexA(t.ribbons[0], 0.45);
+    card.innerHTML = (unlocked ? '🌌 ' : '🔒 ') + t.name +
+      '<small>' + (unlocked ? (save.theme === t.id ? 'Active sky' : 'Tap to use')
+                            : 'Reach a ' + t.unlock + ' tile') + '</small>';
+    card.addEventListener('click', () => { Sound.ensure(); selectTheme(t.id); });
+    grid.appendChild(card);
+  }
+}
+function openThemes() {
+  G.returnState = G.state === 'themes' ? G.returnState : G.state;
+  if (G.state === 'playing') CG.gameplayStop();
+  G.state = 'themes'; buildThemeCards(); showOverlay('themeOverlay');
+}
+function closeThemes() {
+  if (G.returnState === 'playing') {
+    G.state = 'playing'; hideOverlays(); CG.gameplayStart();
+  } else toMenu();
+}
+function onSaveAdopted() { // cloud save arrived and replaced local state
+  if (validBoard(save.board)) {
+    tilesFromBoard(save.board); G.score = save.score || 0;
+    G.moves = save.moves || 0; G.wonShown = !!save.wonShown;
+  }
+  updateHUD(); updateDailyUI();
+  if (G.state === 'menu') toMenu();
+}
+
+/* ================= INPUT ================= */
+function bindUI() {
+  const on = (id, fn) => $(id).addEventListener('click', () => { Sound.ensure(); fn(); });
+  on('playBtn', startPlay);
+  on('newBtn', () => requestRestart());
+  on('menuThemeBtn', openThemes);
+  on('themeBtn', openThemes);
+  on('themeCloseBtn', closeThemes);
+  on('undoBtn', () => undo());
+  on('restartBtn', () => requestRestart());
+  on('pauseBtn', () => { if (G.state === 'playing' || G.state === 'themes') toMenu(); });
+  on('clearBtn', () => clearLowest());
+  on('reviveBtn', () => revive());
+  on('keepGoingBtn', () => {
+    G.state = 'playing'; hideOverlays(); CG.gameplayStart(); Sound.click();
+  });
+  on('winNewBtn', () => requestRestart());
+  on('overNewBtn', () => requestRestart());
+  on('winMenuBtn', toMenu);
+  on('overMenuBtn', toMenu);
+  on('overUndoBtn', () => undo());
+  on('musicBtn', () => {
+    save.music = !save.music; persist(); Music.refresh(); updateHUD();
+    toast(save.music ? '♫ Music on' : '♫ Music off');
+  });
+  on('sfxBtn', () => {
+    save.sfx = !save.sfx; persist(); Sound.refreshGains(); updateHUD();
+    if (save.sfx) Sound.click();
+    toast(save.sfx ? '♪ Sound on' : '♪ Sound off');
+  });
+  document.querySelectorAll('#dpad .dbtn').forEach(btn => {
+    btn.addEventListener('click', () => { Sound.ensure(); doMove(btn.dataset.dir); });
+  });
+  document.addEventListener('pointerdown', () => Sound.ensure(), { passive: true });
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    const dirs = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right',
+                   arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' };
+    if (dirs[k]) { e.preventDefault(); Sound.ensure(); doMove(dirs[k]); }
+    else if (k === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+    else if (k === 'u') undo();
+    else if (k === 'escape' || k === 'p') {
+      if (G.state === 'playing') toMenu();
+      else if (G.state === 'themes') closeThemes();
+      else if (G.state === 'menu' && G.tiles.length) startPlay();
+    }
+    else if (k === 'enter' && G.state === 'menu') startPlay();
+  });
+  // swipe (touch + mouse drag) on the canvas
+  let swipeStart = null;
+  canvas.addEventListener('pointerdown', e => { swipeStart = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', e => {
+    if (!swipeStart) return;
+    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    Sound.ensure();
+    doMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left')
+                                       : (dy > 0 ? 'down' : 'up'));
+  });
+  canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      Music.stop();
+      if (Sound.ctx && Sound.ctx.state === 'running') Sound.ctx.suspend();
+      if (G.state === 'playing') toMenu(); // auto-pause; gameplayStop inside
+    } else {
+      if (Sound.ctx && Sound.ctx.state === 'suspended') Sound.ctx.resume();
+      Music.maybeStart();
+    }
+  });
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+}
+
+/* ================= INIT ================= */
+function init() {
+  loadSave();
+  if (validBoard(save.board) && maxTile(save.board) > 0) {
+    tilesFromBoard(save.board);
+    G.score = save.score || 0; G.moves = save.moves || 0; G.wonShown = !!save.wonShown;
+  }
+  bindUI();
+  resize();
+  updateHUD(); updateDailyUI();
+  toMenu();
+  requestAnimationFrame(frame);
+  CG.init(); // async, never blocks play
+}
+init();
+
+/* Exposed for automated tests (harmless in production). */
+window.Aurora2048 = {
+  SIZE, emptyBoard, cloneBoard, slideLine, moveBoard, spawnTile, emptyCells,
+  maxTile, hasMoves, isGameOver, hasWon, THEMES, unlockedThemeIds, themeById,
+  dailyChallenge, dailyMet, hashStr, dateStr, todayStr,
+  G, CG, Sound, Music, doMove, finalizeAnimation, undo, newGame, startPlay,
+  toMenu, requestRestart, clearLowest, revive, selectTheme, openThemes,
+  closeThemes, boardFromTiles, tilesFromBoard, saveCurrent, updateHUD,
+  getSave: () => save, MIDGAME_CAP_MS, HUD_MIN_WIDTH, SAVE_KEY,
+};
+</script>
+</body>
+</html>

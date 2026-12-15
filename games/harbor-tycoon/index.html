@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Harbor Tycoon: Idle Docks</title>
+<!-- ===== CrazyGames SDK v3 (isolated, swappable block: this script tag
+     + the CG object in the script below; gameplay only calls
+     CG.gameplayStart/Stop, CG.midgame, CG.rewarded, CG.mirrorSave) ===== -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#7fd4e8;
+    font-family:"Trebuchet MS","Segoe UI Rounded","Comic Sans MS",system-ui,sans-serif;
+    user-select:none; -webkit-user-select:none; color:#08404f; }
+  #app { position:fixed; top:0; height:100%; display:flex; flex-direction:column;
+    background:linear-gradient(180deg,#8fe3f2 0%,#c9f2ec 34%,#fdf3d0 100%); overflow:hidden; }
+  .hidden { display:none !important; }
+  button { font-family:inherit; cursor:pointer; }
+
+  /* ---------- HUD: one row, fits 360px portrait ---------- */
+  #hud { flex:none; display:flex; align-items:center; gap:6px; padding:6px 8px 4px; }
+  .pill { background:rgba(255,251,240,.95); border:3px solid #0b5a72; border-radius:999px;
+    padding:4px 12px; font-weight:bold; font-size:16px; white-space:nowrap;
+    box-shadow:0 3px 0 rgba(11,90,114,.35); display:flex; align-items:center; gap:6px; }
+  #coinPill { flex:1 1 auto; min-width:0; overflow:hidden; }
+  #coinPill .amt { overflow:hidden; text-overflow:ellipsis; }
+  .coinIco { color:#e8a812; font-size:18px; flex:none; }
+  .starIco { color:#f59e0b; flex:none; }
+  .iconBtn { width:42px; height:42px; border-radius:50%; border:3px solid #0b5a72; flex:none;
+    background:rgba(255,251,240,.95); color:#0b5a72; font-size:19px; font-weight:bold;
+    box-shadow:0 3px 0 rgba(11,90,114,.35); display:flex; align-items:center; justify-content:center; }
+  .iconBtn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(11,90,114,.35); }
+  .iconBtn.off { opacity:.45; }
+  @media (max-width:430px){ .pill{font-size:14px;padding:4px 9px} .iconBtn{width:38px;height:38px;font-size:17px} }
+  @media (max-width:380px){ .pill{font-size:12.5px;padding:3px 7px;gap:4px} .iconBtn{width:36px;height:36px} #hud{gap:4px;padding:5px 5px 3px} }
+
+  /* ---------- Scene ---------- */
+  #sceneWrap { flex:none; position:relative; margin:2px 8px 0; border-radius:18px; overflow:hidden;
+    border:3px solid #0b5a72; box-shadow:0 4px 0 rgba(11,90,114,.30); }
+  #scene { display:block; width:100%; touch-action:manipulation; cursor:pointer; }
+  #sceneHint { position:absolute; left:10px; bottom:6px; font-size:12px; font-weight:bold;
+    color:#fff; text-shadow:0 1px 3px rgba(4,52,68,.8); pointer-events:none; }
+
+  /* ---------- Toolbar ---------- */
+  #toolbar { flex:none; display:flex; align-items:center; gap:6px; padding:7px 8px 5px; flex-wrap:wrap; }
+  #ipsPill { font-size:13px; }
+  .seg { display:flex; border:3px solid #0b5a72; border-radius:999px; overflow:hidden; background:#fffbf0;
+    box-shadow:0 3px 0 rgba(11,90,114,.35); }
+  .seg button { border:none; background:transparent; padding:5px 11px; font-weight:bold; font-size:14px; color:#0b5a72; }
+  .seg button.sel { background:#ffd93d; }
+  .toolBtn { border:3px solid #0b5a72; border-radius:999px; padding:6px 12px; font-weight:bold; font-size:13px;
+    background:linear-gradient(180deg,#ffe27a,#ffb52e); color:#6b3d00; box-shadow:0 3px 0 rgba(11,90,114,.4); }
+  .toolBtn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(11,90,114,.4); }
+  .toolBtn.prestige { background:linear-gradient(180deg,#c4b5fd,#8b5cf6); color:#fff; }
+  .toolBtn:disabled { opacity:.5; cursor:default; }
+  .spacer { flex:1; }
+
+  /* ---------- Business cards ---------- */
+  #cards { flex:1 1 auto; overflow-y:auto; padding:4px 8px 14px; display:grid;
+    grid-template-columns:1fr; gap:8px; align-content:start; -webkit-overflow-scrolling:touch; }
+  @media (min-width:780px){ #cards{ grid-template-columns:1fr 1fr; } }
+  .card { display:flex; gap:10px; align-items:center; background:rgba(255,251,240,.96);
+    border:3px solid #0b5a72; border-radius:18px; padding:8px 10px; box-shadow:0 4px 0 rgba(11,90,114,.28); }
+  .card.locked { filter:grayscale(.75); opacity:.72; }
+  .bizIcon { flex:none; width:64px; height:64px; border-radius:16px; border:3px solid rgba(11,90,114,.55);
+    display:flex; align-items:center; justify-content:center; position:relative; cursor:pointer; padding:0; }
+  .bizIcon:active { transform:scale(.95); }
+  .bizIcon svg { width:48px; height:48px; pointer-events:none; }
+  .ownedBadge { position:absolute; right:-7px; top:-9px; background:#0b5a72; color:#fff; font-weight:bold;
+    font-size:13px; border-radius:999px; padding:1px 8px; border:2px solid #fff; pointer-events:none; }
+  .bizMain { flex:1 1 auto; min-width:0; }
+  .bizName { font-weight:bold; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bizInfo { font-size:12.5px; color:#3d7183; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .barWrap { height:16px; background:#d7eef2; border:2px solid #0b5a72; border-radius:999px;
+    overflow:hidden; margin-top:5px; position:relative; }
+  .barFill { height:100%; width:0%; background:linear-gradient(90deg,#2ec4b6,#7ee787); border-radius:999px; }
+  .barText { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:bold; color:#08404f; }
+  .bizBtns { flex:none; display:flex; flex-direction:column; gap:6px; width:118px; }
+  .buyBtn { border:3px solid #0b5a72; border-radius:14px; padding:7px 6px; font-weight:bold; font-size:14px;
+    background:linear-gradient(180deg,#8be04e,#4caf2e); color:#fff; box-shadow:0 3px 0 rgba(11,90,114,.45);
+    line-height:1.15; }
+  .buyBtn small { display:block; font-size:11.5px; font-weight:bold; opacity:.95; }
+  .buyBtn:disabled { background:linear-gradient(180deg,#cbd5d1,#9db3ad); cursor:default; }
+  .buyBtn:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 rgba(11,90,114,.45); }
+  .mgrBtn { border:2.5px solid #0b5a72; border-radius:12px; padding:5px 6px; font-weight:bold; font-size:12px;
+    background:linear-gradient(180deg,#7dd3fc,#38a8d8); color:#fff; line-height:1.15; }
+  .mgrBtn small { display:block; font-size:11px; }
+  .mgrBtn:disabled { background:linear-gradient(180deg,#cbd5d1,#9db3ad); cursor:default; }
+  .mgrBtn.hired { background:linear-gradient(180deg,#ffd93d,#ffb52e); color:#6b3d00; }
+  @media (max-width:430px){ .bizIcon{width:54px;height:54px} .bizIcon svg{width:40px;height:40px}
+    .bizBtns{width:102px} .bizName{font-size:14.5px} .buyBtn{font-size:13px} }
+
+  /* ---------- Overlays ---------- */
+  .overlay { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,52,68,.42); padding:14px; }
+  .panel { background:linear-gradient(180deg,#fffdf4,#ffefd2); border:4px solid #0b5a72; border-radius:28px;
+    box-shadow:0 10px 0 rgba(11,90,114,.35), 0 24px 50px rgba(0,0,0,.25);
+    padding:24px 26px; text-align:center; max-width:520px; width:100%; max-height:92vh; overflow-y:auto;
+    animation:pop .28s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from{transform:scale(.8);opacity:0} to{transform:scale(1);opacity:1} }
+  .panel h1 { font-size:40px; line-height:1.05; color:#0b5a72; text-shadow:0 3px 0 #ffd93d; margin-bottom:4px; }
+  .panel h2 { font-size:29px; margin-bottom:8px; color:#0b5a72; }
+  .panel .sub { font-size:16px; color:#3d7183; font-weight:bold; margin-bottom:14px; }
+  .panel p { font-size:15.5px; line-height:1.45; margin-bottom:11px; }
+  .bigBtn { display:block; width:100%; margin:9px 0; padding:14px 16px; border-radius:20px;
+    border:3px solid #0b5a72; font-size:20px; font-weight:bold; cursor:pointer; color:#fff;
+    background:linear-gradient(180deg,#2ec4b6,#12a594); box-shadow:0 5px 0 #0b5a72; }
+  .bigBtn.gold { background:linear-gradient(180deg,#ffb52e,#f08c00); }
+  .bigBtn.purple { background:linear-gradient(180deg,#a78bfa,#7c3aed); }
+  .bigBtn.ghost { background:#fffbf0; color:#0b5a72; font-size:16px; padding:10px; }
+  .bigBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #0b5a72; }
+  .bigBtn:disabled { opacity:.5; cursor:default; }
+  .statRow { display:flex; justify-content:space-between; font-weight:bold; font-size:15px;
+    padding:5px 4px; border-bottom:2px dashed rgba(11,90,114,.25); }
+
+  #toast { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:40;
+    background:rgba(8,64,79,.93); color:#fff; font-weight:bold; font-size:15px; padding:9px 18px;
+    border-radius:999px; border:2.5px solid #ffd93d; pointer-events:none; opacity:0; transition:opacity .25s;
+    max-width:92vw; text-align:center; }
+  .floatTxt { position:fixed; z-index:35; font-weight:bold; font-size:19px; color:#f59e0b;
+    text-shadow:0 2px 0 #fff, 0 3px 6px rgba(0,0,0,.25); pointer-events:none; transform:translate(-50%,-50%); }
+  .flyCoin { position:fixed; z-index:35; width:20px; height:20px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle at 35% 32%,#fff3b0,#ffd93d 55%,#e8a812);
+    border:2px solid #b97e06; transform:translate(-50%,-50%); }
+  #confetti { position:fixed; inset:0; z-index:34; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="pill" id="coinPill"><span class="coinIco">●</span><span class="amt" id="coinAmt">0</span></div>
+    <div class="pill" id="starPill"><span class="starIco">★</span><span id="starAmt">0</span></div>
+    <button class="iconBtn" id="musicBtn" title="Music on/off">♫</button>
+    <button class="iconBtn" id="soundBtn" title="Sound on/off">♪</button>
+  </div>
+  <div id="sceneWrap">
+    <canvas id="scene"></canvas>
+    <div id="sceneHint">Tap the boat for bonus coins!</div>
+  </div>
+  <div id="toolbar">
+    <div class="pill" id="ipsPill">0 / sec</div>
+    <div class="seg" id="buySeg">
+      <button data-q="1" class="sel">×1</button><button data-q="10">×10</button><button data-q="100">×100</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="toolBtn" id="boostBtn">▶ ×2 Boost 4h</button>
+    <button class="toolBtn prestige" id="prestigeBtn">★ Prestige</button>
+  </div>
+  <div id="cards"></div>
+</div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="panel">
+    <h1>Harbor Tycoon</h1>
+    <div class="sub">Idle Docks — build your golden harbor!</div>
+    <p>Tap your fishing boat, buy dock businesses, hire managers to run
+       them while you relax, and prestige for Harbor Stars that boost
+       every coin forever. Your harbor even earns while you're away.</p>
+    <button class="bigBtn" id="playBtn">▶ Play</button>
+    <button class="bigBtn ghost" id="howBtn">How to Play</button>
+    <div id="titleStats"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="howOverlay">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <p><b>Tap the boat</b> in the harbor for bonus coins. A golden boat
+       sails by now and then — tap it for a big catch!</p>
+    <p><b>Buy businesses</b> with the green buttons (×1 / ×10 / ×100).
+       Tap a business icon to start its earning cycle; coins land when
+       the bar fills. <b>Hire its manager</b> and it runs itself forever.</p>
+    <p><b>Milestones:</b> at 25 / 50 / 100 / 200 of a business you earn
+       ×2 income or ×2 speed. <b>Prestige</b> resets your harbor for
+       Harbor Stars — each star is +2% income, permanently.</p>
+    <p>Offline earnings (50% rate, up to 8 hours), a daily bonus with
+       streaks, and an optional rewarded ×2 boost. No timers, no
+       paywalls — just a cozy harbor that grows.</p>
+    <button class="bigBtn" id="howCloseBtn">Got it!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalOverlay">
+  <div class="panel" id="modalPanel"></div>
+</div>
+
+<div id="toast"></div>
+<canvas id="confetti"></canvas>
+
+<script>
+'use strict';
+/* ================= Harbor Tycoon: Idle Docks =================
+   Idle tycoon: tap boat, buy/upgrade 8 dock businesses, hire managers,
+   milestone multipliers, prestige for Harbor Stars, offline earnings,
+   daily bonus + streak. Single file, procedural art/audio, no assets. */
+
+const SAVE_KEY = 'harborTycoonSaveV1';
+const GROWTH = 1.15;
+const MILESTONES = [25, 50, 100, 200]; // x2 income, x2 speed, x2 income, x2 speed
+/* name, baseCost, baseIncome/cycle, cycleSec, managerCost, icon, hue */
+const BIZ = [
+  { name:'Fishing Boat',       cost:4,        inc:1,        cycle:0.6, mgr:150,      icon:'boat',    bg:'#bdeffc' },
+  { name:'Crab Shack',         cost:45,       inc:45,       cycle:3,   mgr:1500,     icon:'crab',    bg:'#ffe0d6' },
+  { name:'Fish Market',        cost:380,      inc:420,      cycle:6,   mgr:9000,     icon:'fish',    bg:'#d8f3dc' },
+  { name:'Ferry',              cost:3200,     inc:3600,     cycle:12,  mgr:50000,    icon:'ferry',   bg:'#dbeafe' },
+  { name:'Lighthouse Tours',   cost:27000,    inc:28800,    cycle:24,  mgr:300000,   icon:'light',   bg:'#fef3c7' },
+  { name:'Marina',             cost:230000,   inc:230400,   cycle:48,  mgr:1800000,  icon:'anchor',  bg:'#e0e7ff' },
+  { name:'Cargo Dock',         cost:1950000,  inc:1843200,  cycle:96,  mgr:10000000, icon:'cargo',   bg:'#fde68a' },
+  { name:'Grand Harbor Hotel', cost:16500000, inc:14745600, cycle:192, mgr:60000000, icon:'hotel',   bg:'#fbcfe8' },
+];
+const OFFLINE_RATE = 0.5, OFFLINE_CAP_SEC = 8 * 3600;
+
+function defaultSave() {
+  return {
+    coins: 15, lifeRun: 0, lifeTotal: 0,
+    stars: 0, claimedStars: 0, prestiges: 0,
+    owned: BIZ.map(() => 0), mgr: BIZ.map(() => false), prog: BIZ.map(() => -1),
+    buyQty: 1, boostUntil: 0,
+    lastSeen: Date.now(), pendingOffline: 0,
+    lastDaily: '', streak: 0,
+    music: true, sound: true,
+  };
+}
+let S = defaultSave();
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) S = Object.assign(defaultSave(), JSON.parse(raw));
+  } catch (e) {}
+  if (!Array.isArray(S.owned) || S.owned.length !== 8) S.owned = BIZ.map(() => 0);
+  if (!Array.isArray(S.mgr) || S.mgr.length !== 8) S.mgr = BIZ.map(() => false);
+  if (!Array.isArray(S.prog) || S.prog.length !== 8) S.prog = BIZ.map(() => -1);
+}
+let saveTimer = 0;
+function saveNow() {
+  S.lastSeen = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  CG.mirrorSave();
+}
+function saveSoon() { // throttle writes during rapid tapping
+  const now = Date.now();
+  if (now - saveTimer > 1500) { saveTimer = now; saveNow(); }
+}
+
+/* ================= CrazyGames SDK (isolated swappable block) ================= */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try { // adopt cloud save only if local save is brand new
+        if (s.data && S.lifeTotal === 0 && S.prestiges === 0) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { S = Object.assign(defaultSave(), JSON.parse(raw)); refreshAll(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled, hooks no-op */ }
+  },
+  mirrorSave() {
+    if (!this.ready) return;
+    try { if (this.sdk.data) this.sdk.data.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  },
+  gameplayStart() {
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  /* Midgame ad at a natural break (prestige / milestone / new tier).
+     No-op without SDK; the SDK caps frequency itself. */
+  midgame() {
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: finish, adError: finish,
+        });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000); // never trap the player
+    });
+  },
+  /* Rewarded ad. Resolves true if reward earned. Without SDK (local
+     play) the reward is granted directly so buttons never feel dead. */
+  rewarded() {
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= Sound: WebAudio SFX + procedural music ================= */
+const Sound = {
+  ctx: null, master: null, adMuted: false,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); Music.maybeStart(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  tone(freq, dur, type, vol, delay, slideTo) {
+    if (!this.ctx || !S.sound || this.adMuted) return;
+    try {
+      const t0 = this.ctx.currentTime + (delay || 0);
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(vol || 0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  },
+  coin()  { this.tone(1320, 0.09, 'triangle', 0.10); this.tone(1760, 0.14, 'triangle', 0.08, 0.05); },
+  tap()   { this.tone(660, 0.08, 'sine', 0.10, 0, 990); },
+  buy()   { this.tone(523, 0.10, 'triangle', 0.14); this.tone(784, 0.16, 'triangle', 0.14, 0.07); },
+  hire()  { [523, 659, 784].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.13, i * 0.08)); },
+  mile()  { [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.15, i * 0.09)); },
+  prestige() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.34, 'sine', 0.16, i * 0.11)); },
+  golden(){ [988, 1319, 1568].forEach((f, i) => this.tone(f, 0.2, 'sine', 0.14, i * 0.07)); },
+  denied(){ this.tone(220, 0.14, 'sawtooth', 0.05, 0, 180); },
+};
+const Music = {
+  timer: null, step: 0, nextT: 0,
+  chords: [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6],
+           [261.6, 329.6, 392, 493.9], [196, 246.9, 293.7, 392]], // Am7 Fmaj7 Cmaj7 G6
+  maybeStart() { this.refresh(); },
+  refresh() {
+    const want = !!(Sound.ctx && S.music && !Sound.adMuted &&
+      !(typeof document !== 'undefined' && document.hidden));
+    if (want && !this.timer) {
+      this.nextT = Sound.ctx.currentTime + 0.06;
+      this.timer = setInterval(() => this.schedule(), 240);
+      if (this.timer && this.timer.unref) this.timer.unref();
+    } else if (!want && this.timer) {
+      clearInterval(this.timer); this.timer = null;
+    }
+  },
+  schedule() {
+    if (!Sound.ctx) return;
+    const BAR = 3.33; // ~72 BPM, one chord per bar
+    while (this.nextT < Sound.ctx.currentTime + 0.7) {
+      const chord = this.chords[this.step % 4];
+      const delay = Math.max(0, this.nextT - Sound.ctx.currentTime);
+      chord.forEach(f => this.pad(f, BAR, delay));
+      // gentle pentatonic plucks
+      const scale = [440, 523.3, 587.3, 659.3, 784];
+      for (let i = 0; i < 3; i++) {
+        if (Math.random() < 0.75) {
+          const f = scale[(Math.random() * scale.length) | 0];
+          this.pluck(f, delay + Math.random() * BAR * 0.9);
+        }
+      }
+      this.nextT += BAR; this.step++;
+    }
+  },
+  pad(freq, dur, delay) {
+    try {
+      const t0 = Sound.ctx.currentTime + delay;
+      const o = Sound.ctx.createOscillator(), g = Sound.ctx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(Sound.master); o.start(t0); o.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  },
+  pluck(freq, delay) {
+    try {
+      const t0 = Sound.ctx.currentTime + delay;
+      const o = Sound.ctx.createOscillator(), g = Sound.ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.045, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+      o.connect(g); g.connect(Sound.master); o.start(t0); o.stop(t0 + 0.95);
+    } catch (e) {}
+  },
+};
+
+/* ================= Economy ================= */
+const $ = id => document.getElementById(id);
+function fmt(n) {
+  if (!isFinite(n)) return '∞';
+  if (n < 0) return '-' + fmt(-n);
+  if (n < 1000) return String(Math.floor(n));
+  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+  let u = -1;
+  while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
+  const s = n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2);
+  return s.replace(/\.0+$|(\.\d)0$/, '$1') + units[u];
+}
+function incomeMult(i) { const n = S.owned[i]; return (n >= 25 ? 2 : 1) * (n >= 100 ? 2 : 1); }
+function speedMult(i)  { const n = S.owned[i]; return (n >= 50 ? 2 : 1) * (n >= 200 ? 2 : 1); }
+function starMult() { return 1 + 0.02 * S.stars; }
+function boostMult() { return Date.now() < S.boostUntil ? 2 : 1; }
+function globalMult() { return starMult() * boostMult(); }
+function payout(i) { return BIZ[i].inc * S.owned[i] * incomeMult(i) * globalMult(); }
+function cycleTime(i) { return BIZ[i].cycle / speedMult(i); }
+function bizIps(i) { return S.owned[i] > 0 ? payout(i) / cycleTime(i) : 0; }
+function totalIps() { let t = 0; for (let i = 0; i < 8; i++) t += bizIps(i); return t; }
+function totalOwned() { return S.owned.reduce((a, b) => a + b, 0); }
+function tapValue() { return (1 + Math.floor(totalOwned() / 10)) * globalMult(); }
+function costFor(i, qty) {
+  const start = BIZ[i].cost * Math.pow(GROWTH, S.owned[i]);
+  return start * (Math.pow(GROWTH, qty) - 1) / (GROWTH - 1);
+}
+function affordableQty(i, qty) {
+  let q = 0;
+  while (q < qty && costFor(i, q + 1) <= S.coins) q++;
+  return q;
+}
+function isUnlocked(i) { return i === 0 || S.owned[i - 1] > 0 || S.owned[i] > 0; }
+function earn(amount) {
+  S.coins += amount; S.lifeRun += amount; S.lifeTotal += amount;
+}
+/* Harbor Stars: total earnable from lifetime earnings; pending is the
+   unclaimed remainder. ~20 stars after a solid first session. */
+function totalStarsFor(life) { return Math.floor(50 * Math.sqrt(Math.max(0, life) / 1e9)); }
+function pendingStars() { return Math.max(0, totalStarsFor(S.lifeTotal) - S.claimedStars); }
+function offlineCalc(elapsedSec, ips) {
+  const capped = Math.min(Math.max(0, elapsedSec), OFFLINE_CAP_SEC);
+  return ips * OFFLINE_RATE * capped;
+}
+function dateKey(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+         String(d.getDate()).padStart(2, '0');
+}
+function dailyAmount(streak) {
+  const base = Math.max(1000, totalIps() * 600); // ~10 minutes of income
+  return base * (1 + 0.25 * Math.min(streak - 1, 6)); // streak bonus, capped
+}
+function nextMilestone(i) {
+  for (const m of MILESTONES) if (S.owned[i] < m) return m;
+  return null;
+}
+
+/* ================= Actions ================= */
+let playing = false;
+function startCycle(i) {
+  if (S.owned[i] > 0 && S.prog[i] < 0) { S.prog[i] = 0; return true; }
+  return false;
+}
+function buy(i, qty) {
+  qty = qty || S.buyQty;
+  if (!isUnlocked(i)) { Sound.denied(); toast('Own the previous business first!'); return 0; }
+  const q = affordableQty(i, qty);
+  if (q <= 0) { Sound.denied(); return 0; }
+  const before = S.owned[i];
+  S.coins -= costFor(i, q);
+  S.owned[i] += q;
+  if (S.prog[i] < 0) startCycle(i);
+  Sound.buy();
+  if (before === 0 && i > 0) {
+    toast('🎉 ' + BIZ[i].name + ' unlocked!');
+    confettiBurst(70); Sound.mile();
+    CG.midgame(); // natural break: new tier unlocked (SDK caps frequency)
+  }
+  for (const m of MILESTONES) {
+    if (before < m && S.owned[i] >= m) {
+      const what = (m === 25 || m === 100) ? '×2 income' : '×2 speed';
+      toast('⭐ ' + BIZ[i].name + ' ×' + m + ' — ' + what + '!');
+      confettiBurst(90); Sound.mile();
+      if (m >= 50) CG.midgame(); // milestone break
+    }
+  }
+  refreshAll(); saveSoon();
+  return q;
+}
+function hire(i) {
+  if (S.mgr[i] || S.owned[i] <= 0) return false;
+  if (S.coins < BIZ[i].mgr) { Sound.denied(); toast('Not enough coins for this manager yet'); return false; }
+  S.coins -= BIZ[i].mgr;
+  S.mgr[i] = true;
+  startCycle(i);
+  Sound.hire();
+  toast('🧑‍✈️ Manager hired — ' + BIZ[i].name + ' runs itself!');
+  refreshAll(); saveSoon();
+  return true;
+}
+function tapBoat(x, y, pageX) {
+  // golden boat catch?
+  if (golden.active && x != null && Math.abs(x - golden.x) < 95) {
+    const reward = Math.max(100, totalIps() * 20);
+    earn(reward);
+    golden.active = false; golden.nextIn = 50 + Math.random() * 35;
+    Sound.golden(); confettiBurst(50);
+    floatText(pageX != null ? pageX : x, y, '+' + fmt(reward) + ' 🪙');
+    flyCoins(pageX != null ? pageX : x, y, 6);
+    toast('🌟 Golden boat catch! +' + fmt(reward) + ' coins');
+    refreshHud(); saveSoon();
+    return reward;
+  }
+  const v = tapValue();
+  earn(v);
+  Sound.tap();
+  if (x != null) { const px = pageX != null ? pageX : x; floatText(px, y, '+' + fmt(v)); flyCoins(px, y, 1); }
+  refreshHud(); saveSoon();
+  return v;
+}
+function doPrestige() {
+  const pending = pendingStars();
+  if (pending <= 0) return 0;
+  S.stars += pending;
+  S.claimedStars += pending;
+  S.prestiges++;
+  S.coins = 15; S.lifeRun = 0;
+  S.owned = BIZ.map(() => 0); S.mgr = BIZ.map(() => false); S.prog = BIZ.map(() => -1);
+  Sound.prestige(); confettiBurst(160);
+  refreshAll(); saveNow();
+  return pending;
+}
+async function grantBoost() {
+  const ok = await CG.rewarded();
+  if (!ok) { toast('Ad not completed — boost not granted'); return false; }
+  S.boostUntil = Math.max(Date.now(), S.boostUntil) + 4 * 3600 * 1000;
+  toast('🚀 ×2 income boost active for 4 hours!');
+  Sound.mile(); refreshAll(); saveNow();
+  return true;
+}
+
+/* ================= Tick ================= */
+const golden = { active: false, x: -100, nextIn: 35 };
+let sceneT = 0;
+function tick(dt) {
+  sceneT += dt;
+  if (playing) {
+    for (let i = 0; i < 8; i++) {
+      if (S.owned[i] <= 0) continue;
+      if (S.prog[i] < 0) { if (S.mgr[i]) S.prog[i] = 0; else continue; }
+      S.prog[i] += dt / cycleTime(i);
+      while (S.prog[i] >= 1) {
+        const pay = payout(i);
+        earn(pay);
+        S.prog[i] -= 1;
+        onPayout(i, pay);
+        if (!S.mgr[i]) { S.prog[i] = -1; break; }
+      }
+    }
+    // golden boat schedule
+    if (!golden.active) {
+      golden.nextIn -= dt;
+      if (golden.nextIn <= 0) { golden.active = true; golden.x = -70; }
+    } else {
+      golden.x += dt * (sceneW + 140) / 13; // ~13s crossing
+      if (golden.x > sceneW + 80) { golden.active = false; golden.nextIn = 50 + Math.random() * 35; }
+    }
+    refreshDynamic();
+  }
+  drawScene();
+  drawConfetti(dt);
+}
+
+/* ================= DOM ================= */
+const ICONS = {
+  boat: '<svg viewBox="0 0 64 64"><path d="M32 6 L32 34 L50 34 Z" fill="#fff" stroke="#0b5a72" stroke-width="3"/><path d="M29 14 L29 34 L14 34 Z" fill="#ffd93d" stroke="#0b5a72" stroke-width="3"/><path d="M8 40 L56 40 L48 54 L16 54 Z" fill="#e4572e" stroke="#0b5a72" stroke-width="3"/></svg>',
+  crab: '<svg viewBox="0 0 64 64"><circle cx="14" cy="18" r="9" fill="#ee4848" stroke="#a82030" stroke-width="3"/><circle cx="50" cy="18" r="9" fill="#ee4848" stroke="#a82030" stroke-width="3"/><ellipse cx="32" cy="40" rx="17" ry="13" fill="#ee4848" stroke="#a82030" stroke-width="3"/><circle cx="26" cy="32" r="3.4" fill="#fff"/><circle cx="38" cy="32" r="3.4" fill="#fff"/><circle cx="26" cy="32" r="1.7" fill="#123"/><circle cx="38" cy="32" r="1.7" fill="#123"/><path d="M16 48 L6 56 M48 48 L58 56 M15 40 L4 42 M49 40 L60 42" stroke="#a82030" stroke-width="4" stroke-linecap="round"/></svg>',
+  fish: '<svg viewBox="0 0 64 64"><path d="M40 32 L58 16 L54 32 L58 48 Z" fill="#ffb52e" stroke="#c2620a" stroke-width="3"/><ellipse cx="28" cy="32" rx="23" ry="15" fill="#ff9650" stroke="#c2620a" stroke-width="3"/><circle cx="17" cy="28" r="4" fill="#fff"/><circle cx="17" cy="28" r="2" fill="#123"/><path d="M30 20 Q36 32 30 44" fill="none" stroke="#ffd93d" stroke-width="4"/></svg>',
+  ferry: '<svg viewBox="0 0 64 64"><rect x="14" y="18" width="36" height="16" rx="3" fill="#fff" stroke="#0b5a72" stroke-width="3"/><rect x="20" y="23" width="6" height="6" fill="#38a8d8"/><rect x="30" y="23" width="6" height="6" fill="#38a8d8"/><rect x="40" y="23" width="6" height="6" fill="#38a8d8"/><rect x="40" y="6" width="7" height="12" fill="#e4572e" stroke="#0b5a72" stroke-width="2.5"/><path d="M6 38 L58 38 L50 54 L14 54 Z" fill="#2470a0" stroke="#0b5a72" stroke-width="3"/></svg>',
+  light: '<svg viewBox="0 0 64 64"><path d="M26 58 L30 20 L34 20 L38 58 Z" fill="#fff" stroke="#0b5a72" stroke-width="3"/><path d="M28.4 38 L35.6 38 L36.4 46 L27.6 46 Z" fill="#ee4848"/><path d="M29.6 26 L34.4 26 L34.9 32 L29.1 32 Z" fill="#ee4848"/><rect x="27" y="12" width="10" height="9" fill="#ffd93d" stroke="#0b5a72" stroke-width="2.5"/><path d="M25 12 L39 12 L32 4 Z" fill="#0b5a72"/><path d="M18 14 L6 8 M46 14 L58 8" stroke="#ffb52e" stroke-width="4" stroke-linecap="round"/></svg>',
+  anchor: '<svg viewBox="0 0 64 64"><circle cx="32" cy="12" r="6" fill="none" stroke="#105478" stroke-width="5"/><path d="M32 18 L32 52 M18 26 L46 26" stroke="#105478" stroke-width="6" stroke-linecap="round"/><path d="M12 38 Q14 56 32 56 Q50 56 52 38" fill="none" stroke="#105478" stroke-width="6" stroke-linecap="round"/><path d="M12 38 L6 46 L18 48 Z M52 38 L58 46 L46 48 Z" fill="#105478"/></svg>',
+  cargo: '<svg viewBox="0 0 64 64"><rect x="8" y="34" width="26" height="16" fill="#38a8d8" stroke="#0b5a72" stroke-width="3"/><rect x="32" y="22" width="26" height="16" fill="#e4572e" stroke="#0b5a72" stroke-width="3"/><rect x="8" y="50" width="50" height="6" fill="#8a5a2b"/><path d="M14 34 L14 38 M21 34 L21 38 M28 34 L28 38 M38 22 L38 26 M45 22 L45 26 M52 22 L52 26" stroke="rgba(255,255,255,.7)" stroke-width="3"/></svg>',
+  hotel: '<svg viewBox="0 0 64 64"><rect x="16" y="10" width="32" height="46" fill="#fff" stroke="#0b5a72" stroke-width="3"/><path d="M12 12 L52 12 L44 3 L20 3 Z" fill="#e4572e" stroke="#0b5a72" stroke-width="2.5"/><g fill="#ffd93d"><rect x="21" y="17" width="6" height="6"/><rect x="29" y="17" width="6" height="6"/><rect x="37" y="17" width="6" height="6"/><rect x="21" y="27" width="6" height="6"/><rect x="37" y="27" width="6" height="6"/><rect x="21" y="37" width="6" height="6"/><rect x="29" y="37" width="6" height="6"/><rect x="37" y="37" width="6" height="6"/></g><rect x="28" y="46" width="8" height="10" fill="#0b5a72"/></svg>',
+};
+const cardRefs = [];
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function buildCards() {
+  const wrap = $('cards');
+  wrap.innerHTML = '';
+  cardRefs.length = 0;
+  BIZ.forEach((b, i) => {
+    const card = el('div', 'card');
+    const iconBtn = el('button', 'bizIcon');
+    iconBtn.style.background = b.bg;
+    iconBtn.innerHTML = ICONS[b.icon];
+    const badge = el('span', 'ownedBadge', '0');
+    iconBtn.appendChild(badge);
+    iconBtn.title = 'Tap to start earning';
+    iconBtn.addEventListener('click', () => {
+      Sound.ensure();
+      if (S.owned[i] <= 0) { buy(i, 1); return; }
+      if (startCycle(i)) { Sound.tap(); refreshDynamic(); }
+      else { // already running: small tap bonus so taps never feel dead
+        const v = tapValue(); earn(v); Sound.tap();
+        const r = iconBtn.getBoundingClientRect();
+        floatText(r.left + r.width / 2, r.top, '+' + fmt(v));
+        refreshHud();
+      }
+    });
+    const main = el('div', 'bizMain');
+    const name = el('div', 'bizName', b.name);
+    const info = el('div', 'bizInfo', '');
+    const barWrap = el('div', 'barWrap');
+    const barFill = el('div', 'barFill');
+    const barText = el('div', 'barText', '');
+    barWrap.appendChild(barFill); barWrap.appendChild(barText);
+    main.appendChild(name); main.appendChild(info); main.appendChild(barWrap);
+    const btns = el('div', 'bizBtns');
+    const buyBtn = el('button', 'buyBtn');
+    buyBtn.addEventListener('click', () => { Sound.ensure(); buy(i); });
+    const mgrBtn = el('button', 'mgrBtn');
+    mgrBtn.addEventListener('click', () => { Sound.ensure(); hire(i); });
+    btns.appendChild(buyBtn); btns.appendChild(mgrBtn);
+    card.appendChild(iconBtn); card.appendChild(main); card.appendChild(btns);
+    wrap.appendChild(card);
+    cardRefs.push({ card, iconBtn, badge, name, info, barFill, barText, buyBtn, mgrBtn });
+  });
+}
+function refreshHud() {
+  $('coinAmt').textContent = fmt(S.coins);
+  $('starAmt').textContent = fmt(S.stars) + (pendingStars() > 0 ? ' (+' + fmt(pendingStars()) + ')' : '');
+  const boostLeft = S.boostUntil - Date.now();
+  $('ipsPill').textContent = fmt(totalIps()) + ' / sec' +
+    (boostLeft > 0 ? ' · ×2 ' + Math.floor(boostLeft / 3600000) + 'h' +
+      String(Math.floor(boostLeft / 60000) % 60).padStart(2, '0') + 'm' : '');
+  $('boostBtn').textContent = boostLeft > 0 ? '▶ ×2 Boost +4h' : '▶ ×2 Boost 4h';
+  $('prestigeBtn').textContent = '★ Prestige' + (pendingStars() > 0 ? ' +' + fmt(pendingStars()) : '');
+  $('musicBtn').className = 'iconBtn' + (S.music ? '' : ' off');
+  $('soundBtn').className = 'iconBtn' + (S.sound ? '' : ' off');
+}
+function refreshCards() {
+  BIZ.forEach((b, i) => {
+    const r = cardRefs[i]; if (!r) return;
+    const owned = S.owned[i], unlocked = isUnlocked(i);
+    r.card.className = 'card' + (unlocked ? '' : ' locked');
+    r.badge.textContent = String(owned);
+    r.badge.style.display = owned > 0 ? '' : 'none';
+    const nm = nextMilestone(i);
+    r.info.textContent = owned > 0
+      ? fmt(payout(i)) + ' coins / ' + cycleTime(i).toFixed(cycleTime(i) < 10 ? 1 : 0) + 's' +
+        (nm ? ' · next ×2 at ' + nm : ' · max milestones!')
+      : (unlocked ? 'Earns ' + fmt(b.inc * globalMult()) + ' / ' + b.cycle + 's each'
+                  : '🔒 Own ' + BIZ[i - 1].name + ' to unlock');
+    const q = Math.max(1, affordableQty(i, S.buyQty));
+    const cost = costFor(i, q);
+    r.buyBtn.innerHTML = (owned === 0 ? 'Buy' : 'Buy ×' + q) + '<small>● ' + fmt(cost) + '</small>';
+    r.buyBtn.disabled = !unlocked || S.coins < costFor(i, 1);
+    if (S.mgr[i]) {
+      r.mgrBtn.innerHTML = '🧑‍✈️ Auto<small>Manager hired ✓</small>';
+      r.mgrBtn.className = 'mgrBtn hired'; r.mgrBtn.disabled = true;
+    } else {
+      r.mgrBtn.innerHTML = 'Hire Manager<small>● ' + fmt(b.mgr) + '</small>';
+      r.mgrBtn.className = 'mgrBtn';
+      r.mgrBtn.disabled = owned <= 0 || S.coins < b.mgr;
+    }
+  });
+}
+function refreshDynamic() {
+  refreshHud();
+  BIZ.forEach((b, i) => {
+    const r = cardRefs[i]; if (!r) return;
+    if (S.owned[i] <= 0) { r.barFill.style.width = '0%'; r.barText.textContent = isUnlocked(i) ? 'Buy to start earning!' : 'Locked'; }
+    else if (S.prog[i] < 0) { r.barFill.style.width = '0%'; r.barText.textContent = '👆 Tap icon to earn ' + fmt(payout(i)); }
+    else {
+      r.barFill.style.width = Math.min(100, S.prog[i] * 100) + '%';
+      r.barText.textContent = fmt(payout(i)) + ' coins…';
+    }
+  });
+  // affordability changes as coins tick up
+  refreshCardsAfford();
+}
+let affordTick = 0;
+function refreshCardsAfford() {
+  if (++affordTick % 15 !== 0) return; // ~4x/sec at 60fps
+  refreshCards();
+}
+function refreshAll() { refreshHud(); refreshCards(); refreshDynamic(); refreshTitleStats(); }
+function refreshTitleStats() {
+  const t = $('titleStats'); if (!t) return;
+  t.innerHTML = '';
+  if (S.lifeTotal > 0) {
+    const rows = [
+      ['Coins', '● ' + fmt(S.coins)],
+      ['Income', fmt(totalIps()) + ' / sec'],
+      ['Harbor Stars', '★ ' + fmt(S.stars) + ' (+' + (S.stars * 2) + '% income)'],
+      ['Prestiges', String(S.prestiges)],
+      ['Daily streak', S.streak + ' day' + (S.streak === 1 ? '' : 's')],
+    ];
+    rows.forEach(([k, v]) => {
+      const row = el('div', 'statRow');
+      row.appendChild(el('span', null, k)); row.appendChild(el('span', null, v));
+      t.appendChild(row);
+    });
+  }
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+  if (toastTimer && toastTimer.unref) toastTimer.unref();
+}
+function floatText(x, y, text) {
+  try {
+    const e = el('div', 'floatTxt', text);
+    e.style.left = x + 'px'; e.style.top = y + 'px';
+    document.body.appendChild(e);
+    if (e.animate) e.animate(
+      [{ transform: 'translate(-50%,-50%)', opacity: 1 },
+       { transform: 'translate(-50%,-190%)', opacity: 0 }],
+      { duration: 950, easing: 'ease-out' });
+    const rm = setTimeout(() => { if (e.remove) e.remove(); }, 1000);
+    if (rm && rm.unref) rm.unref();
+  } catch (err) {}
+}
+function flyCoins(x, y, n) {
+  try {
+    const target = $('coinPill').getBoundingClientRect();
+    const tx = target.left + 26, ty = target.top + target.height / 2;
+    for (let k = 0; k < n; k++) {
+      const e = el('div', 'flyCoin');
+      e.style.left = x + 'px'; e.style.top = y + 'px';
+      document.body.appendChild(e);
+      if (e.animate) e.animate(
+        [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+         { transform: 'translate(' + (tx - x) + 'px,' + (ty - y) + 'px) scale(.55)', opacity: .9 }],
+        { duration: 620 + k * 70, easing: 'cubic-bezier(.3,.7,.4,1)' });
+      const rm = setTimeout(() => { if (e.remove) e.remove(); }, 760 + k * 70);
+      if (rm && rm.unref) rm.unref();
+    }
+  } catch (err) {}
+}
+function onPayout(i, pay) {
+  const r = cardRefs[i];
+  if (r && pay >= 10) {
+    try {
+      const rect = r.iconBtn.getBoundingClientRect();
+      floatText(rect.left + rect.width / 2, rect.top + 6, '+' + fmt(pay));
+      flyCoins(rect.left + rect.width / 2, rect.top + rect.height / 2, pay > totalIps() ? 3 : 1);
+    } catch (e) {}
+  }
+  if (pay >= 10) Sound.coin();
+  saveSoon();
+}
+
+/* ================= Confetti ================= */
+const confettiParts = [];
+function confettiBurst(n) {
+  const colors = ['#ffd93d', '#2ec4b6', '#ff7a59', '#7dd3fc', '#f9a8d4', '#8be04e'];
+  for (let k = 0; k < n; k++) {
+    confettiParts.push({
+      x: Math.random() * viewW, y: -20 - Math.random() * viewH * 0.25,
+      vx: (Math.random() - 0.5) * 90, vy: 130 + Math.random() * 190,
+      s: 5 + Math.random() * 7, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
+      c: colors[(Math.random() * colors.length) | 0],
+    });
+  }
+}
+function drawConfetti(dt) {
+  const cv = $('confetti'); if (!cv) return;
+  const ctx = cv.getContext && cv.getContext('2d'); if (!ctx) return;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!confettiParts.length) return;
+  for (let k = confettiParts.length - 1; k >= 0; k--) {
+    const p = confettiParts[k];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    if (p.y > viewH + 30) { confettiParts.splice(k, 1); continue; }
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.62);
+    ctx.restore();
+  }
+}
+
+/* ================= Scene (canvas coastal harbor) ================= */
+let viewW = 800, viewH = 600, sceneW = 800, sceneH = 170, viewOX = 0;
+function resize() {
+  const rawW = window.innerWidth, rawH = window.innerHeight;
+  const screenW = (window.screen && window.screen.width) || rawW;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  /* Effective-viewport fit (bolt-harbor-workshop fix): some portals embed
+     in a fixed 800x600 iframe that a phone center-crops instead of
+     scaling. If the iframe is much wider than the device on a touch
+     device, lay out for the device width and center that viewport
+     inside the iframe so the visible crop shows the whole game. */
+  viewW = (coarse && rawW > screenW * 1.15) ? Math.max(300, screenW) : rawW;
+  viewH = rawH;
+  viewOX = Math.round((rawW - viewW) / 2);
+  const app = $('app');
+  app.style.width = viewW + 'px';
+  app.style.left = viewOX + 'px';
+  sceneW = Math.max(280, viewW - 16);
+  sceneH = viewW > viewH ? Math.min(190, Math.max(120, viewH * 0.26))
+                        : Math.min(210, Math.max(140, viewH * 0.24));
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const cv = $('scene');
+  cv.width = Math.round(sceneW * DPR); cv.height = Math.round(sceneH * DPR);
+  cv.style.height = sceneH + 'px';
+  const cf = $('confetti');
+  cf.width = rawW; cf.height = rawH;
+  drawScene();
+}
+function drawBoat(ctx, x, y, s, hull, sail, bob, goldenBoat) {
+  ctx.save(); ctx.translate(x, y + bob); ctx.rotate(Math.sin(sceneT * 1.6 + x * 0.01) * 0.045);
+  ctx.scale(s, s);
+  if (goldenBoat) {
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 52);
+    g.addColorStop(0, 'rgba(255,220,90,.85)'); g.addColorStop(1, 'rgba(255,220,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 52, 0, 6.29); ctx.fill();
+  }
+  ctx.fillStyle = sail; ctx.strokeStyle = '#0b5a72'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(2, -38); ctx.lineTo(2, -4); ctx.lineTo(26, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = goldenBoat ? '#ffe27a' : '#ffffff';
+  ctx.beginPath(); ctx.moveTo(-3, -30); ctx.lineTo(-3, -4); ctx.lineTo(-22, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(0, 2); ctx.stroke();
+  ctx.fillStyle = hull; ctx.strokeStyle = '#0b5a72'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(30, 0); ctx.lineTo(20, 14); ctx.lineTo(-20, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = goldenBoat ? '#fff3b0' : '#ffd93d';
+  ctx.beginPath(); ctx.arc(0, -42, 4.5, 0, 6.29); ctx.fill();
+  ctx.restore();
+}
+function drawScene() {
+  const cv = $('scene'); if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const W = sceneW, H = sceneH, horizon = H * 0.58;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#4ec8eb'); sky.addColorStop(1, '#c9f2ec');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon);
+  // sun + clouds
+  ctx.fillStyle = '#ffd93d'; ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(W * 0.88, H * 0.20, Math.min(W, H) * 0.11, 0, 6.29); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  [[0.16, 0.18, 1], [0.52, 0.11, 0.7], [0.70, 0.30, 0.55]].forEach(([fx, fy, fs]) => {
+    const cx = ((W * fx + sceneT * 4 * fs) % (W + 140)) - 70, cy = H * fy, r = 15 * fs;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, 6.29); ctx.arc(cx + r * 1.1, cy + 3, r * 0.75, 0, 6.29);
+    ctx.arc(cx - r * 1.1, cy + 3, r * 0.7, 0, 6.29); ctx.fill();
+  });
+  // distant headland + lighthouse (grows with Lighthouse Tours)
+  ctx.fillStyle = '#5dbb8a';
+  ctx.beginPath(); ctx.ellipse(W * 0.06, horizon + 4, W * 0.17, H * 0.20, 0, 3.14, 6.29); ctx.fill();
+  const lhH = H * (0.30 + Math.min(0.22, S.owned[4] * 0.004));
+  const lx = W * 0.075, ly = horizon - H * 0.10;
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0b5a72'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(lx - 8, ly); ctx.lineTo(lx - 5, ly - lhH); ctx.lineTo(lx + 5, ly - lhH); ctx.lineTo(lx + 8, ly); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ee4848';
+  ctx.fillRect(lx - 6.4, ly - lhH * 0.62, 12.8, lhH * 0.18);
+  ctx.fillStyle = '#ffd93d'; ctx.fillRect(lx - 5, ly - lhH - 9, 10, 9);
+  ctx.fillStyle = '#0b5a72';
+  ctx.beginPath(); ctx.moveTo(lx - 8, ly - lhH - 9); ctx.lineTo(lx + 8, ly - lhH - 9); ctx.lineTo(lx, ly - lhH - 18); ctx.closePath(); ctx.fill();
+  // hotel silhouette on the right once unlocked
+  if (S.owned[7] > 0) {
+    const hw = Math.min(74, 34 + S.owned[7] * 2), hh = H * 0.52, hx = W - hw - 14, hy = horizon - hh + 6;
+    ctx.fillStyle = '#fff7e8'; ctx.strokeStyle = '#0b5a72'; ctx.lineWidth = 2;
+    ctx.fillRect(hx, hy, hw, hh); ctx.strokeRect(hx, hy, hw, hh);
+    ctx.fillStyle = '#e4572e';
+    ctx.beginPath(); ctx.moveTo(hx - 5, hy); ctx.lineTo(hx + hw + 5, hy); ctx.lineTo(hx + hw - 8, hy - 13); ctx.lineTo(hx + 8, hy - 13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd93d';
+    for (let r2 = 0; r2 < 4; r2++) for (let c2 = 0; c2 < 3; c2++)
+      ctx.fillRect(hx + 8 + c2 * (hw - 16) / 3, hy + 9 + r2 * (hh - 16) / 4, 7, 8);
+  }
+  // sea
+  const sea = ctx.createLinearGradient(0, horizon, 0, H);
+  sea.addColorStop(0, '#18b2cd'); sea.addColorStop(1, '#07749e');
+  ctx.fillStyle = sea; ctx.fillRect(0, horizon, W, H - horizon);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  for (let k = 0; k < 14; k++) {
+    const wx = ((k * 97 + sceneT * 26) % (W + 60)) - 30;
+    const wy = horizon + 8 + (k % 4) * (H - horizon - 16) / 4 + Math.sin(sceneT * 2 + k) * 2;
+    ctx.beginPath(); ctx.arc(wx, wy, 13, 3.5, 5.9); ctx.stroke();
+  }
+  // dock planks
+  ctx.fillStyle = '#a86a38'; ctx.fillRect(0, H - 13, W, 13);
+  ctx.fillStyle = '#c98a4b'; ctx.fillRect(0, H - 13, W, 4);
+  ctx.strokeStyle = 'rgba(90,55,25,.6)'; ctx.lineWidth = 2;
+  for (let x = 24; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, H - 13); ctx.lineTo(x, H); ctx.stroke(); }
+  // boats: main tap boat center-left, extras by fleet size
+  const bob = Math.sin(sceneT * 2.1) * 3.2;
+  const mainX = W * 0.40, mainY = horizon + (H - horizon) * 0.42;
+  drawBoat(ctx, mainX, mainY, Math.min(1.25, W / 620 + 0.55), '#e4572e', '#ffd93d', bob, false);
+  const extras = Math.min(4, Math.floor(S.owned[0] / 10));
+  for (let k = 0; k < extras; k++) {
+    drawBoat(ctx, W * (0.58 + k * 0.10), horizon + (H - horizon) * (0.30 + (k % 2) * 0.34),
+      0.55, ['#2470a0', '#2ec4b6', '#8b5cf6', '#ee4848'][k], '#ffffff',
+      Math.sin(sceneT * 2.1 + k * 1.7) * 2.6, false);
+  }
+  if (S.owned[3] > 0) { // ferry crossing slowly
+    const fx = ((sceneT * 14) % (W + 220)) - 110;
+    const fy = horizon + (H - horizon) * 0.62;
+    ctx.save(); ctx.translate(fx, fy + Math.sin(sceneT * 1.8) * 2);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0b5a72'; ctx.lineWidth = 2;
+    ctx.fillRect(-34, -20, 68, 17); ctx.strokeRect(-34, -20, 68, 17);
+    ctx.fillStyle = '#38a8d8';
+    for (let k = 0; k < 5; k++) ctx.fillRect(-28 + k * 13, -15, 8, 7);
+    ctx.fillStyle = '#2470a0';
+    ctx.beginPath(); ctx.moveTo(-42, -3); ctx.lineTo(42, -3); ctx.lineTo(32, 11); ctx.lineTo(-32, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  if (golden.active) {
+    drawBoat(ctx, golden.x, horizon + (H - horizon) * 0.55, 0.95, '#f5b301', '#ffe27a',
+      Math.sin(sceneT * 3) * 3.6, true);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🌟 Golden Boat — tap it!', golden.x, horizon + (H - horizon) * 0.55 - 58);
+  }
+}
+
+/* ================= Modals ================= */
+let modalQueue = [];
+function showModal(buildFn) {
+  const panel = $('modalPanel');
+  panel.innerHTML = '';
+  buildFn(panel);
+  $('modalOverlay').classList.remove('hidden');
+}
+function closeModal() {
+  $('modalOverlay').classList.add('hidden');
+  const next = modalQueue.shift();
+  if (next) next();
+}
+function modalBtn(panel, label, cls, fn) {
+  const b = el('button', 'bigBtn' + (cls ? ' ' + cls : ''), label);
+  b.addEventListener('click', () => { Sound.ensure(); fn(b); });
+  panel.appendChild(b);
+  return b;
+}
+function offlineModal(amount) {
+  showModal(panel => {
+    panel.appendChild(el('h2', null, '🌅 While You Were Away'));
+    panel.appendChild(el('p', null,
+      'Your harbor kept earning at 50% rate (up to 8 hours). ' +
+      'The dock crew collected:'));
+    const big = el('p', null, '● ' + fmt(amount) + ' coins');
+    big.style.fontSize = '30px'; big.style.fontWeight = 'bold'; big.style.color = '#e8a812';
+    panel.appendChild(big);
+    modalBtn(panel, 'Claim ● ' + fmt(amount), '', () => {
+      earn(amount); S.pendingOffline = 0; Sound.coin(); confettiBurst(40);
+      refreshAll(); saveNow(); closeModal();
+    });
+    modalBtn(panel, '▶ Claim ×2 — ● ' + fmt(amount * 2) + ' (ad)', 'gold', async () => {
+      const ok = await CG.rewarded();
+      earn(ok ? amount * 2 : amount);
+      if (!ok) toast('Ad not completed — normal amount claimed');
+      S.pendingOffline = 0; Sound.coin(); confettiBurst(70);
+      refreshAll(); saveNow(); closeModal();
+    });
+  });
+}
+function dailyModal() {
+  const today = dateKey();
+  const yesterday = dateKey(new Date(Date.now() - 86400000));
+  const streak = S.lastDaily === yesterday ? S.streak + 1 : 1;
+  const amount = dailyAmount(streak);
+  showModal(panel => {
+    panel.appendChild(el('h2', null, '🎁 Daily Harbor Bonus'));
+    panel.appendChild(el('p', null,
+      'Day ' + streak + ' streak! Come back tomorrow to keep it growing.'));
+    const big = el('p', null, '● ' + fmt(amount) + ' coins');
+    big.style.fontSize = '30px'; big.style.fontWeight = 'bold'; big.style.color = '#e8a812';
+    panel.appendChild(big);
+    modalBtn(panel, 'Claim Daily Bonus', 'gold', () => {
+      earn(amount); S.lastDaily = today; S.streak = streak;
+      Sound.mile(); confettiBurst(80);
+      refreshAll(); saveNow(); closeModal();
+    });
+  });
+}
+function prestigeModal() {
+  CG.gameplayStop();
+  const pending = pendingStars();
+  showModal(panel => {
+    panel.appendChild(el('h2', null, '★ Prestige Harbor'));
+    panel.appendChild(el('p', null,
+      'Reset coins, businesses and managers — keep Harbor Stars, daily ' +
+      'streak and boost. Each star gives +2% income forever.'));
+    const rows = [
+      ['Harbor Stars now', '★ ' + fmt(S.stars) + ' (+' + S.stars * 2 + '%)'],
+      ['Stars on prestige', '★ +' + fmt(pending)],
+      ['Income bonus after', '+' + (S.stars + pending) * 2 + '%'],
+      ['Lifetime earnings', '● ' + fmt(S.lifeTotal)],
+      ['This run', '● ' + fmt(S.lifeRun)],
+    ];
+    rows.forEach(([k, v]) => {
+      const row = el('div', 'statRow');
+      row.appendChild(el('span', null, k)); row.appendChild(el('span', null, v));
+      panel.appendChild(row);
+    });
+    if (pending < 10) panel.appendChild(el('p', null,
+      'Tip: prestiging around ★10–30 makes the next harbor much faster.'));
+    const btn = modalBtn(panel, '★ Prestige for +' + fmt(pending) + ' Stars', 'purple', async () => {
+      btn.disabled = true;
+      await CG.midgame(); // natural break before the reset
+      const got = doPrestige();
+      toast('★ Prestige! +' + fmt(got) + ' Harbor Stars — income +' + S.stars * 2 + '%');
+      closeModal();
+      if (playing) CG.gameplayStart();
+    });
+    btn.disabled = pending <= 0;
+    modalBtn(panel, 'Keep Building', 'ghost', () => {
+      closeModal();
+      if (playing) CG.gameplayStart();
+    });
+  });
+}
+
+/* ================= Wiring ================= */
+function startPlay() {
+  Sound.ensure();
+  $('titleOverlay').classList.add('hidden');
+  playing = true;
+  CG.gameplayStart();
+  refreshAll();
+}
+function init() {
+  loadSave();
+  // offline earnings from lastSeen (50% rate, 8h cap)
+  const elapsed = (Date.now() - (S.lastSeen || Date.now())) / 1000;
+  if (elapsed > 120 && totalIps() > 0) {
+    S.pendingOffline = (S.pendingOffline || 0) + offlineCalc(elapsed, totalIps());
+  }
+  buildCards();
+  resize();
+  refreshAll();
+  // welcome-back modals queue on the title screen (menu: no gameplay events)
+  if (S.pendingOffline >= 10) modalQueue.push(() => offlineModal(S.pendingOffline));
+  if (S.lastDaily !== dateKey()) modalQueue.push(dailyModal);
+  const first = modalQueue.shift();
+  if (first) first();
+  saveNow();
+  CG.init();
+
+  $('playBtn').addEventListener('click', startPlay);
+  $('howBtn').addEventListener('click', () => { Sound.ensure(); $('howOverlay').classList.remove('hidden'); });
+  $('howCloseBtn').addEventListener('click', () => $('howOverlay').classList.add('hidden'));
+  $('musicBtn').addEventListener('click', () => {
+    S.music = !S.music; Sound.ensure(); Music.refresh(); refreshHud(); saveNow();
+  });
+  $('soundBtn').addEventListener('click', () => {
+    S.sound = !S.sound; Sound.ensure(); refreshHud(); saveNow();
+  });
+  $('boostBtn').addEventListener('click', () => { Sound.ensure(); grantBoost(); });
+  $('prestigeBtn').addEventListener('click', () => { Sound.ensure(); prestigeModal(); });
+  const seg = $('buySeg');
+  Array.prototype.forEach.call(seg.children, btn => {
+    btn.addEventListener('click', () => {
+      Sound.ensure();
+      S.buyQty = parseInt(btn.dataset.q, 10) || 1;
+      Array.prototype.forEach.call(seg.children, b2 =>
+        b2.className = parseInt(b2.dataset.q, 10) === S.buyQty ? 'sel' : '');
+      refreshCards(); saveSoon();
+    });
+    if (parseInt(btn.dataset.q, 10) === S.buyQty) btn.className = 'sel'; else btn.className = '';
+  });
+  $('scene').addEventListener('pointerdown', e => {
+    Sound.ensure();
+    if (!playing) return;
+    const rect = $('scene').getBoundingClientRect();
+    const x = (e.clientX != null ? e.clientX : rect.left + sceneW * 0.4);
+    const localX = x - rect.left;
+    // golden boat uses scene-local x; floating text uses page coords
+    const before = golden.active;
+    const v = tapBoat(localX, e.clientY, x);
+    if (before && golden.active) { /* missed golden: normal tap already paid */ }
+    void v;
+  });
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => {
+    Music.refresh();
+    if (document.hidden) saveNow();
+  });
+  window.addEventListener('beforeunload', saveNow);
+  document.addEventListener('pointerdown', () => Sound.ensure(), { once: true });
+
+  // main loop
+  let last = performance.now();
+  const frame = now => {
+    const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
+    last = now;
+    tick(dt);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const autosave = setInterval(saveNow, 10000);
+  if (autosave && autosave.unref) autosave.unref();
+}
+if (typeof document !== 'undefined' && document.getElementById) init();
+
+/* Test hooks (harmless in production) */
+window.HT = {
+  get S() { return S; }, BIZ, fmt, buy, hire, tapBoat, doPrestige, pendingStars,
+  totalStarsFor, offlineCalc, dailyAmount, totalIps, costFor, affordableQty,
+  payout, cycleTime, tapValue, tick, startPlay, golden, earn, dateKey,
+  incomeMult, speedMult, globalMult, isUnlocked, nextMilestone,
+  resize, get viewW() { return viewW; }, get playing() { return playing; },
+  grantBoost, saveNow, refreshAll, CG,
+};
+
+</script>
+</body>
+</html>

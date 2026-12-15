@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tiny Town Builder</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#bfe8f7;
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI Rounded",system-ui,sans-serif;
+    color:#4a5a6a;user-select:none;-webkit-user-select:none;touch-action:none}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#a8ddf5 0%,#cdeffd 45%,#e6f9e8 100%)}
+  #stage{position:relative;width:100%;height:100%;max-width:1100px;max-height:820px;overflow:hidden}
+  @media(min-width:1100px){#stage{border-radius:18px;box-shadow:0 12px 44px rgba(70,130,160,.35)}}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hidden{display:none!important}
+  /* ---------- HUD (one row, fits 360px) ---------- */
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:4px;
+    padding:5px 6px;pointer-events:none;z-index:5;flex-wrap:nowrap}
+  .pill{pointer-events:auto;background:rgba(255,255,255,.94);border:2px solid #a8d8c8;border-radius:999px;
+    padding:2px 7px;font-weight:800;font-size:12.5px;white-space:nowrap;box-shadow:0 2px 6px rgba(90,150,130,.25)}
+  .pill.warn{border-color:#f2a0a0;color:#c05050}
+  #hud .spacer{flex:1;min-width:0}
+  .iconBtn{pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #a8d8c8;
+    background:rgba(255,255,255,.94);font-size:14px;cursor:pointer;box-shadow:0 2px 6px rgba(90,150,130,.25);flex:0 0 auto}
+  .iconBtn.off{opacity:.45;filter:grayscale(1)}
+  /* ---------- goal banner ---------- */
+  #goalBar{position:absolute;top:42px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;
+    background:rgba(255,251,230,.95);border:2px solid #f2d492;border-radius:999px;padding:3px 14px;
+    font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px rgba(180,150,80,.3);max-width:96%}
+  #goalBar button{pointer-events:auto;border:none;background:#ffb84d;color:#fff;font:inherit;font-weight:800;
+    border-radius:999px;padding:2px 12px;margin-left:8px;cursor:pointer;box-shadow:0 2px 0 #d98a2b}
+  /* ---------- build bar ---------- */
+  #buildBar{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:6px 6px 8px;
+    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.88) 30%)}
+  #toolRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+  #toolRow::-webkit-scrollbar{display:none}
+  .tool{flex:0 0 auto;width:72px;border:3px solid #cfe8dc;border-radius:16px;background:rgba(255,255,255,.96);
+    padding:5px 2px 4px;font:inherit;cursor:pointer;text-align:center;box-shadow:0 3px 8px rgba(90,150,130,.22);
+    transition:transform .08s}
+  .tool:active{transform:scale(.94)}
+  .tool.sel{border-color:#ffb84d;background:#fff7e0;transform:translateY(-4px)}
+  .tool.locked{opacity:.55;filter:grayscale(.6)}
+  .tool .ic{font-size:24px;line-height:1.15}
+  .tool .nm{font-size:10.5px;font-weight:800;line-height:1.1}
+  .tool .ct{font-size:10.5px;font-weight:700;color:#c98a2b}
+  .tool .ct.cant{color:#d06060}
+  #hintLine{text-align:center;font-size:12px;font-weight:700;color:#5a7a6a;min-height:16px;
+    text-shadow:0 1px 0 rgba(255,255,255,.8)}
+  /* ---------- overlays / modals ---------- */
+  .overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    background:rgba(90,140,170,.35);padding:14px}
+  .card{background:#fffdf4;border:3px solid #a8d8c8;border-radius:24px;padding:20px 22px;max-width:440px;width:100%;
+    text-align:center;box-shadow:0 16px 48px rgba(60,110,140,.4);max-height:92%;overflow-y:auto}
+  .card h1{font-size:34px;color:#3a8a6a;letter-spacing:.5px;text-shadow:0 2px 0 #d8f2e4}
+  .card h2{font-size:24px;color:#3a8a6a;margin-bottom:6px}
+  .card p{font-size:14.5px;line-height:1.5;margin:8px 0;color:#5a6a7a}
+  .bigBtn{display:block;width:100%;border:none;border-radius:16px;padding:13px;margin:9px 0;font:inherit;
+    font-size:18px;font-weight:800;color:#fff;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.16);transition:transform .08s}
+  .bigBtn:active{transform:scale(.97)}
+  .btnGreen{background:linear-gradient(180deg,#5ecf8f,#3aab6a)}
+  .btnOrange{background:linear-gradient(180deg,#ffb84d,#f29a2b)}
+  .btnBlue{background:linear-gradient(180deg,#6ab8e8,#4a96d8)}
+  .btnPink{background:linear-gradient(180deg,#f29ac0,#e876a8)}
+  .smallNote{font-size:12px;color:#8a9aaa}
+  #toast{position:absolute;left:50%;bottom:128px;transform:translateX(-50%) translateY(10px);z-index:9;
+    background:rgba(58,90,80,.93);color:#fff;font-weight:800;font-size:14px;border-radius:999px;
+    padding:8px 18px;opacity:0;pointer-events:none;transition:all .25s;white-space:nowrap;max-width:94%}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .landmarkRow{display:flex;align-items:center;gap:10px;background:#f2faf4;border:2px solid #d8f0e0;
+    border-radius:14px;padding:7px 10px;margin:6px 0;text-align:left}
+  .landmarkRow .ic{font-size:28px}
+  .landmarkRow .tx{flex:1;font-size:13px}
+  .landmarkRow .tx b{display:block;font-size:14px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="pill" id="pillCoins">🪙 0</div>
+    <div class="pill" id="pillPop">👥 0</div>
+    <div class="pill" id="pillHappy">😊 0%</div>
+    <div class="pill" id="pillPower">⚡ 0/0</div>
+    <div class="spacer"></div>
+    <button class="iconBtn" id="btnDaily" title="Daily grant">🎁</button>
+    <button class="iconBtn" id="btnMusic" title="Music">♫</button>
+    <button class="iconBtn" id="btnSfx" title="Sound">♪</button>
+    <button class="iconBtn" id="btnMenu" title="Menu">☰</button>
+  </div>
+  <div id="goalBar" class="hidden"></div>
+
+  <div id="buildBar" class="hidden">
+    <div id="hintLine">Pick a building, then tap a grass tile!</div>
+    <div id="toolRow"></div>
+  </div>
+
+  <!-- menu -->
+  <div class="overlay" id="menu">
+    <div class="card">
+      <h1>🏘️ Tiny Town<br>Builder</h1>
+      <p>Build a cozy pastel town! Place houses, shops, parks and power,
+         keep your citizens happy, collect taxes and unlock landmarks.</p>
+      <button class="bigBtn btnGreen" id="btnPlay">▶ Play</button>
+      <button class="bigBtn btnOrange" id="btnMenuDaily">🎁 Daily Grant</button>
+      <button class="bigBtn btnBlue" id="btnHow">❓ How to Play</button>
+      <p class="smallNote" id="menuStats"></p>
+    </div>
+  </div>
+
+  <!-- how to -->
+  <div class="overlay hidden" id="howto">
+    <div class="card">
+      <h2>How to Play 🏗️</h2>
+      <p>1️⃣ Pick a building card at the bottom, then tap a grass tile to build.<br>
+         2️⃣ 🏠 Houses bring citizens. ⚡ Power keeps lights on.<br>
+         3️⃣ 🛍️ Shops, 🌳 parks and 🏫 schools make people happy.<br>
+         4️⃣ Happy citizens pay more taxes 🪙 — even while you're away!<br>
+         5️⃣ Finish town goals to level up, grow your land and unlock landmarks.<br>
+         6️⃣ 🚜 Bulldoze refunds half. There's no way to lose — just build!</p>
+      <button class="bigBtn btnGreen" id="btnHowClose">Got it!</button>
+    </div>
+  </div>
+
+  <!-- generic modal -->
+  <div class="overlay hidden" id="modal">
+    <div class="card">
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody"></div>
+      <div id="modalBtns"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div></div>
+
+<!-- ===== CrazyGames SDK v3 (isolated, swappable per-portal block) ===== -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<script>
+"use strict";
+/* CG wrapper: every hook no-ops locally; rewarded grants locally without SDK.
+   gameplayStart/Stop are only called around actual town play, never in menus.
+   Midgame ads fire at natural breaks (town level-up claim), capped. */
+var CG=(function(){
+  var sdk=null,ready=false,lastMid=0;
+  function init(){try{if(window.CrazyGames&&CrazyGames.SDK){sdk=CrazyGames.SDK;
+    sdk.init().then(function(){ready=true;try{sdk.game.loadingStop();}catch(e){}}).catch(function(){});}}catch(e){}}
+  function call(fn){if(ready&&sdk){try{fn(sdk);}catch(e){}}}
+  return {
+    init:init,
+    gameplayStart:function(){call(function(s){s.game.gameplayStart();});},
+    gameplayStop:function(){call(function(s){s.game.gameplayStop();});},
+    midgame:function(){var now=Date.now();if(now-lastMid<45000)return;lastMid=now;
+      if(!ready||!sdk)return;AudioSys.duck(true);
+      try{sdk.ad.requestAd("midgame",{adFinished:function(){AudioSys.duck(false);},
+        adError:function(){AudioSys.duck(false);},adStarted:function(){}});}catch(e){AudioSys.duck(false);}},
+    rewarded:function(cb){
+      if(!ready||!sdk){cb(true);return;} /* local grant without SDK */
+      AudioSys.duck(true);var done=false;
+      function fin(ok){if(done)return;done=true;AudioSys.duck(false);cb(ok);}
+      try{sdk.ad.requestAd("rewarded",{adFinished:function(){fin(true);},
+        adError:function(){fin(false);},adStarted:function(){}});}
+      catch(e){fin(true);}
+    },
+    saveData:function(k,v){call(function(s){s.data.setItem(k,v);});},
+    loadData:function(k){var v=null;call(function(s){v=s.data.getItem(k);});return v;}
+  };
+})();
+</script>
+<script>
+"use strict";
+/* ================= data ================= */
+var BUILDINGS=[
+  {id:"house",    name:"House",    icon:"🏠", cost:50,  unlock:1, pop:6,  power:-2,  happy:0,  income:0,
+   wall:"#fff2df", roof:"#f28b82", desc:"+6 citizens · uses 2⚡"},
+  {id:"park",     name:"Park",     icon:"🌳", cost:80,  unlock:1, pop:0,  power:0,   happy:6,  income:0,
+   wall:"#b8e6c0", roof:"#5cb878", desc:"+6 happiness"},
+  {id:"shop",     name:"Shop",     icon:"🛍️", cost:120, unlock:1, pop:0,  power:-3,  happy:4,  income:25,
+   wall:"#ffe3f0", roof:"#e876a8", desc:"+25🪙/min · +4 happiness · uses 3⚡"},
+  {id:"turbine",  name:"Turbine",  icon:"🌬️", cost:150, unlock:1, pop:0,  power:20,  happy:0,  income:0,
+   wall:"#eef6fb", roof:"#8fc8e8", desc:"+20⚡ power"},
+  {id:"apartment",name:"Apartments",icon:"🏢",cost:220, unlock:2, pop:24, power:-6,  happy:-1, income:0,
+   wall:"#e3ecfb", roof:"#7a9fd8", desc:"+24 citizens · uses 6⚡"},
+  {id:"school",   name:"School",   icon:"🏫", cost:280, unlock:3, pop:0,  power:-4,  happy:9,  income:0,
+   wall:"#fff6d8", roof:"#f2b84d", desc:"+9 happiness · uses 4⚡"},
+  {id:"solar",    name:"Solar Farm",icon:"☀️",cost:340, unlock:3, pop:0,  power:45,  happy:2,  income:0,
+   wall:"#d8ecfb", roof:"#4a96d8", desc:"+45⚡ power · +2 happiness"},
+  {id:"mall",     name:"Mall",     icon:"🏬", cost:600, unlock:5, pop:0,  power:-10, happy:7,  income:90,
+   wall:"#f0e3fb", roof:"#a87ad8", desc:"+90🪙/min · +7 happiness · uses 10⚡"},
+  {id:"villa",    name:"Villa",    icon:"🏡", cost:450, unlock:6, pop:14, power:-4,  happy:5,  income:0,
+   wall:"#fdf0e0", roof:"#d88a5c", desc:"+14 citizens · +5 happiness · uses 4⚡"}
+];
+var LANDMARKS=[
+  {id:"clock",   name:"Clock Tower",  icon:"🕰️", cost:800,  unlock:4, power:-3, happy:8,  wall:"#f2e8d8", roof:"#b08968", desc:"+8 happiness · +10% taxes"},
+  {id:"ferris",  name:"Ferris Wheel", icon:"🎡", cost:1400, unlock:5, power:-6, happy:11, wall:"#ffe3f0", roof:"#e876a8", desc:"+11 happiness · +10% taxes"},
+  {id:"castle",  name:"Castle",       icon:"🏰", cost:2400, unlock:7, power:-4, happy:14, wall:"#e8e8f2", roof:"#8a8ac8", desc:"+14 happiness · +10% taxes"},
+  {id:"rocket",  name:"Rocket Pad",   icon:"🚀", cost:4000, unlock:9, power:-12,happy:16, wall:"#eef2f8", roof:"#e86a6a", desc:"+16 happiness · +10% taxes"}
+];
+var ALL_BUILDINGS=BUILDINGS.concat(LANDMARKS.map(function(l){
+  return {id:l.id,name:l.name,icon:l.icon,cost:l.cost,unlock:l.unlock,pop:0,power:l.power,
+          happy:l.happy,income:0,wall:l.wall,roof:l.roof,desc:l.desc,landmark:true};}));
+function buildingById(id){for(var i=0;i<ALL_BUILDINGS.length;i++)if(ALL_BUILDINGS[i].id===id)return ALL_BUILDINGS[i];return null;}
+function isLandmark(id){return LANDMARKS.some(function(l){return l.id===id;});}
+
+/* Town goals: finishing one levels the town up (reward + unlocks + land grows). */
+var GOALS=[
+  {pop:12,  happy:0,  reward:250,  text:"Reach 12 citizens"},
+  {pop:36,  happy:55, reward:400,  text:"36 citizens · 55% happiness"},
+  {pop:70,  happy:60, reward:650,  text:"70 citizens · 60% happiness", expand:7},
+  {pop:110, happy:65, reward:1000, text:"110 citizens · 65% happiness"},
+  {pop:160, happy:70, reward:1600, text:"160 citizens · 70% happiness", expand:8},
+  {pop:230, happy:72, reward:2400, text:"230 citizens · 72% happiness"},
+  {pop:320, happy:75, reward:3600, text:"320 citizens · 75% happiness"},
+  {pop:430, happy:78, reward:5200, text:"430 citizens · 78% happiness"},
+  {pop:560, happy:80, reward:7500, text:"560 citizens · 80% happiness"},
+  {pop:720, happy:82, reward:11000,text:"720 citizens · 82% happiness"}
+];
+function goalForLevel(level){ /* level = current town level, 1-based; goal to reach level+1 */
+  if(level<=GOALS.length)return GOALS[level-1];
+  var extra=level-GOALS.length;
+  return {pop:720+extra*180,happy:Math.min(92,82+extra),reward:11000+extra*4000,
+          text:(720+extra*180)+" citizens · "+Math.min(92,82+extra)+"% happiness"};
+}
+var START_COINS=500, START_SIZE=6, MAX_SIZE=8;
+var OFFLINE_CAP_H=8, OFFLINE_RATE=0.5;
+
+/* ================= pure logic (tested) ================= */
+/* grid: array of building ids or null, length size*size. Returns town stats. */
+function computeStats(grid,size){
+  var counts={},capacity=0,powerSupply=0,powerDemand=0,happyBonus=0,shopIncome=0,landmarks=0,built=0;
+  var stride=(grid.length===size*size)?size:MAX_SIZE;
+  for(var gy=0;gy<size;gy++)for(var gx=0;gx<size;gx++){
+    var id=grid[gy*stride+gx];if(!id)continue;
+    var b=buildingById(id);if(!b)continue;
+    counts[id]=(counts[id]||0)+1;built++;
+    capacity+=b.pop||0;
+    if(b.power>0)powerSupply+=b.power;else powerDemand+=-b.power;
+    happyBonus+=b.happy||0;
+    shopIncome+=b.income||0;
+    if(b.landmark)landmarks++;
+  }
+  var powered=powerSupply>=powerDemand;
+  /* happiness: base + amenities, minus shortage & crowding (amenities serve ~45 citizens each) */
+  var amenity=(counts.park||0)+(counts.shop||0)+(counts.school||0)+(counts.mall||0)+landmarks;
+  var crowdPenalty=0;
+  if(capacity>(amenity+1)*45)crowdPenalty=Math.min(18,Math.ceil((capacity-(amenity+1)*45)/12));
+  var happiness=55+Math.min(38,happyBonus)-crowdPenalty-(powered?0:18);
+  happiness=Math.max(15,Math.min(100,Math.round(happiness)));
+  /* occupancy: happy + powered towns fill up; never empties (no fail state) */
+  var occ=(happiness>=70?1:happiness>=55?0.92:happiness>=40?0.8:0.65)*(powered?1:0.85);
+  var popTarget=Math.floor(capacity*occ);
+  var incomePerMin=(popTarget*1.4+shopIncome)*(0.55+happiness/100)*(powered?1:0.65)*(1+landmarks*0.1);
+  return {counts:counts,built:built,capacity:capacity,powerSupply:powerSupply,powerDemand:powerDemand,
+          powered:powered,happiness:happiness,popTarget:popTarget,
+          incomePerMin:Math.round(incomePerMin*10)/10,landmarks:landmarks};
+}
+function goalMet(stats,pop,goal){return pop>=goal.pop&&stats.happiness>=goal.happy;}
+function bulldozeRefund(id){var b=buildingById(id);return b?Math.floor(b.cost/2):0;}
+function rewardedFunds(level){return 200+level*75;}
+function dailyGrant(streak){return 150+Math.min(streak,10)*30;}
+/* streak update: returns {streak, canClaim} given last claim date string + today */
+function dailyState(lastClaim,today,yesterday){
+  if(lastClaim===today)return{streak:null,canClaim:false};
+  return{streak:(lastClaim===yesterday)?null:1,canClaim:true}; /* null streak = keep/increment handled by caller */
+}
+function offlineEarnings(incomePerMin,awayMs){
+  var hours=Math.min(OFFLINE_CAP_H,Math.max(0,awayMs/3600000));
+  return Math.floor(incomePerMin*60*hours*OFFLINE_RATE);
+}
+
+/* ================= state ================= */
+var SAVE_KEY="tinyTownBuilder_v1";
+function defaultState(){return{
+  coins:START_COINS,pop:0,level:1,size:START_SIZE,
+  grid:new Array(MAX_SIZE*MAX_SIZE).fill(null),
+  daily:{last:"",streak:0},music:true,sfx:true,builtTotal:0,lastSeen:Date.now()
+};}
+var S=defaultState();
+function save(){
+  S.lastSeen=Date.now();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
+  try{CG.saveData(SAVE_KEY,JSON.stringify(S));}catch(e){}
+}
+function load(){
+  var raw=null;
+  try{raw=localStorage.getItem(SAVE_KEY);}catch(e){}
+  if(!raw){try{raw=CG.loadData(SAVE_KEY);}catch(e){}}
+  if(raw){try{var d=JSON.parse(raw),base=defaultState();
+    for(var k in base)if(d[k]!==undefined)base[k]=d[k];
+    if(!Array.isArray(base.grid)||base.grid.length!==MAX_SIZE*MAX_SIZE)
+      base.grid=new Array(MAX_SIZE*MAX_SIZE).fill(null);
+    S=base;}catch(e){}}
+}
+function dateStr(d){d=d||new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+
+/* ================= audio (procedural, cheerful) ================= */
+var AudioSys=(function(){
+  var ctx=null,musicGain=null,sfxGain=null,ducked=false,step=0,timer=null;
+  var CHORDS=[[261.6,329.6,392],[349.2,440,523.3],[392,493.9,587.3],[440,523.3,659.3]]; /* C F G Am */
+  function ensure(){
+    if(ctx)return true;
+    try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return false;}
+    musicGain=ctx.createGain();musicGain.gain.value=0.16;musicGain.connect(ctx.destination);
+    sfxGain=ctx.createGain();sfxGain.gain.value=0.5;sfxGain.connect(ctx.destination);
+    return true;
+  }
+  function tone(freq,dur,type,vol,dest,when){
+    if(!ctx)return;var t=ctx.currentTime+(when||0);
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type||"triangle";o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(dest||sfxGain);o.start(t);o.stop(t+dur+0.02);
+  }
+  function musicTick(){
+    if(!ctx||!S.music||document.hidden)return;
+    var chord=CHORDS[Math.floor(step/4)%4];
+    if(step%4===0)tone(chord[0]/2,0.9,"sine",0.5,musicGain,0);       /* bass */
+    tone(chord[step%3]*2,0.35,"triangle",0.32,musicGain,0);           /* pluck arp */
+    if(step%8===6)tone(chord[2]*2,0.3,"sine",0.2,musicGain,0.12);
+    step++;
+  }
+  return {
+    unlock:function(){if(ensure()&&ctx.state==="suspended")ctx.resume();
+      if(!timer)timer=setInterval(musicTick,300);},
+    duck:function(on){ducked=on;if(musicGain)musicGain.gain.value=on?0.02:0.16;},
+    build:function(){if(S.sfx&&ensure()){tone(523,0.15,"triangle",0.4);tone(659,0.15,"triangle",0.4,null,0.07);tone(784,0.25,"triangle",0.4,null,0.14);}},
+    coin:function(){if(S.sfx&&ensure()){tone(988,0.12,"square",0.15);tone(1319,0.2,"square",0.15,null,0.06);}},
+    pop:function(){if(S.sfx&&ensure())tone(440,0.08,"sine",0.35);},
+    error:function(){if(S.sfx&&ensure())tone(196,0.2,"sawtooth",0.15);},
+    fanfare:function(){if(S.sfx&&ensure())[523,659,784,1047].forEach(function(f,i){tone(f,0.35,"triangle",0.45,null,i*0.12);});}
+  };
+})();
+
+/* ================= canvas / isometric town ================= */
+var canvas=document.getElementById("game"),ctx2=canvas.getContext("2d");
+var W=0,H=0,DPR=1,animT=0,particles=[],floaters=[],clouds=[];
+for(var ci=0;ci<7;ci++)clouds.push({x:Math.random(),y:Math.random()*0.3,s:0.6+Math.random(),v:0.004+Math.random()*0.006});
+function resize(){
+  var st=document.getElementById("stage");
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=st.clientWidth;H=st.clientHeight;
+  canvas.width=W*DPR;canvas.height=H*DPR;
+  ctx2.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize",resize);
+
+/* iso layout: fit size×size diamond between HUD/goal (top) and build bar (bottom) */
+function isoLayout(){
+  var top=86,bottom=H-138,availH=Math.max(160,bottom-top),availW=W-16;
+  var tw=Math.min(availW/S.size,availH*2/(S.size+1.6));
+  tw=Math.max(34,Math.min(120,tw));
+  var th=tw/2;
+  var ox=W/2,oy=top+th*0.9;
+  return{tw:tw,th:th,ox:ox,oy:oy};
+}
+function tileCenter(x,y,L){return{x:L.ox+(x-y)*L.tw/2,y:L.oy+(x+y)*L.th/2};}
+function pickTile(px,py){
+  var L=isoLayout();
+  var dx=(px-L.ox)/(L.tw/2),dy=(py-L.oy)/(L.th/2);
+  var x=Math.round((dx+dy)/2),y=Math.round((dy-dx)/2);
+  if(x<0||y<0||x>=S.size||y>=S.size)return null;
+  var c=tileCenter(x,y,L);
+  if(Math.abs(px-c.x)/(L.tw/2)+Math.abs(py-c.y)/(L.th/2)>1.15)return null;
+  return{x:x,y:y};
+}
+function shade(hex,f){
+  var n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  r=Math.max(0,Math.min(255,Math.round(r*f)));g=Math.max(0,Math.min(255,Math.round(g*f)));b=Math.max(0,Math.min(255,Math.round(b*f)));
+  return"rgb("+r+","+g+","+b+")";
+}
+function diamond(cx,cy,tw,th,fill){
+  ctx2.beginPath();ctx2.moveTo(cx,cy-th/2);ctx2.lineTo(cx+tw/2,cy);ctx2.lineTo(cx,cy+th/2);ctx2.lineTo(cx-tw/2,cy);
+  ctx2.closePath();ctx2.fillStyle=fill;ctx2.fill();
+}
+function isoBox(cx,cy,tw,th,h,wall,roof){
+  var w=tw*0.62,hh=th*0.62;
+  /* left + right walls */
+  ctx2.beginPath();ctx2.moveTo(cx-w/2,cy-h);ctx2.lineTo(cx,cy+hh/2-h);ctx2.lineTo(cx,cy+hh/2);ctx2.lineTo(cx-w/2,cy);ctx2.closePath();
+  ctx2.fillStyle=shade(wall,0.88);ctx2.fill();
+  ctx2.beginPath();ctx2.moveTo(cx+w/2,cy-h);ctx2.lineTo(cx,cy+hh/2-h);ctx2.lineTo(cx,cy+hh/2);ctx2.lineTo(cx+w/2,cy);ctx2.closePath();
+  ctx2.fillStyle=shade(wall,0.72);ctx2.fill();
+  /* roof */
+  ctx2.beginPath();ctx2.moveTo(cx,cy-hh/2-h-((roof)?th*0.34:0));ctx2.lineTo(cx+w/2+3,cy-h+2);
+  ctx2.lineTo(cx,cy+hh/2-h+2);ctx2.lineTo(cx-w/2-3,cy-h+2);ctx2.closePath();
+  ctx2.fillStyle=roof||shade(wall,1.05);ctx2.fill();
+  /* windows */
+  ctx2.fillStyle="rgba(120,180,220,.85)";
+  var rows=Math.max(1,Math.round(h/26));
+  for(var r=0;r<rows;r++)for(var cix=0;cix<2;cix++){
+    var wx=cx-w/4+cix*w/4+(r%2)*2,wy=cy-h+12+r*24;
+    if(wy<cy-4)ctx2.fillRect(wx-3,wy,6,8);
+    var wx2=cx+w/8+cix*w/5,wy2=cy-h+16+r*24;
+    if(wy2<cy-2)ctx2.fillRect(wx2-3,wy2,6,8);
+  }
+  /* door */
+  ctx2.fillStyle="#a8765c";ctx2.fillRect(cx-4,cy-11,8,13);
+}
+function drawTree(cx,cy,s,hue){
+  ctx2.fillStyle="#9a6a4a";ctx2.fillRect(cx-2*s,cy-10*s,4*s,11*s);
+  ctx2.fillStyle=hue||"#5cb878";
+  ctx2.beginPath();ctx2.arc(cx,cy-20*s,13*s,0,7);ctx2.fill();
+  ctx2.fillStyle=shade(hue||"#5cb878",1.15);
+  ctx2.beginPath();ctx2.arc(cx-6*s,cy-26*s,8*s,0,7);ctx2.fill();
+}
+function drawBuilding(id,cx,cy,L,t){
+  var b=buildingById(id),tw=L.tw,th=L.th,s=tw/80;
+  ctx2.fillStyle="rgba(90,140,100,.25)";
+  ctx2.beginPath();ctx2.ellipse(cx,cy+th*0.28,tw*0.34,th*0.3,0,0,7);ctx2.fill();
+  switch(id){
+    case "house": isoBox(cx,cy,tw,th,30*s,b.wall,b.roof);drawTree(cx+tw*0.3,cy+4,0.7*s);break;
+    case "villa": isoBox(cx,cy,tw,th,38*s,b.wall,b.roof);
+      ctx2.fillStyle="#7ec8e8";ctx2.beginPath();ctx2.ellipse(cx-tw*0.3,cy+th*0.22,tw*0.16,th*0.16,0,0,7);ctx2.fill();
+      drawTree(cx+tw*0.32,cy+2,0.8*s,"#7ac88a");break;
+    case "apartment": isoBox(cx,cy,tw,th,78*s,b.wall,b.roof);break;
+    case "shop": isoBox(cx,cy,tw,th,34*s,b.wall,b.roof);
+      ctx2.fillStyle="#fff";ctx2.font="bold "+Math.round(15*s+6)+"px sans-serif";ctx2.textAlign="center";
+      ctx2.fillText("🛍️",cx,cy-34*s-8);break;
+    case "mall": isoBox(cx,cy,tw*1.05,th,46*s,b.wall,b.roof);
+      ctx2.fillStyle="#fff";ctx2.font="bold "+Math.round(16*s+6)+"px sans-serif";ctx2.textAlign="center";
+      ctx2.fillText("🏬",cx,cy-46*s-8);break;
+    case "school": isoBox(cx,cy,tw,th,40*s,b.wall,b.roof);
+      ctx2.strokeStyle="#8a8a9a";ctx2.lineWidth=2;ctx2.beginPath();
+      ctx2.moveTo(cx,cy-40*s-th*0.3);ctx2.lineTo(cx,cy-40*s-th*0.3-20*s);ctx2.stroke();
+      ctx2.fillStyle="#e86a6a";ctx2.beginPath();
+      var wave=Math.sin(t*4)*3*s;
+      ctx2.moveTo(cx,cy-40*s-th*0.3-20*s);ctx2.lineTo(cx+16*s,cy-40*s-th*0.3-15*s+wave);
+      ctx2.lineTo(cx,cy-40*s-th*0.3-9*s);ctx2.closePath();ctx2.fill();break;
+    case "park":
+      diamond(cx,cy,tw*0.94,th*0.94,"#9fe0ae");
+      drawTree(cx-tw*0.2,cy+2,1.05*s);drawTree(cx+tw*0.22,cy-2,0.85*s,"#4aa868");
+      drawTree(cx+tw*0.05,cy+th*0.24,0.65*s,"#8ad89a");
+      ctx2.fillStyle="#f28bb4";
+      [[-0.32,0.18],[0.3,0.2],[0,0.34]].forEach(function(p){
+        ctx2.beginPath();ctx2.arc(cx+p[0]*tw,cy+p[1]*th,3.2*s+1,0,7);ctx2.fill();});
+      break;
+    case "turbine":{
+      ctx2.strokeStyle="#dfeaf2";ctx2.lineWidth=Math.max(3,5*s);ctx2.lineCap="round";
+      ctx2.beginPath();ctx2.moveTo(cx,cy+4);ctx2.lineTo(cx,cy-58*s);ctx2.stroke();
+      var ang=t*2.2;
+      ctx2.strokeStyle="#ffffff";ctx2.lineWidth=Math.max(3,4.5*s);
+      for(var k=0;k<3;k++){var a=ang+k*2.094;
+        ctx2.beginPath();ctx2.moveTo(cx,cy-58*s);
+        ctx2.lineTo(cx+Math.cos(a)*30*s,cy-58*s+Math.sin(a)*30*s);ctx2.stroke();}
+      ctx2.fillStyle="#8fc8e8";ctx2.beginPath();ctx2.arc(cx,cy-58*s,5*s+1,0,7);ctx2.fill();
+      break;}
+    case "solar":
+      diamond(cx,cy,tw*0.9,th*0.9,"#c8ecd2");
+      for(var r2=0;r2<2;r2++)for(var c2=0;c2<2;c2++){
+        var px=cx+(c2-0.5)*tw*0.42+(r2-0.5)*tw*0.2,py=cy+(r2-0.5)*th*0.55-8*s;
+        ctx2.beginPath();ctx2.moveTo(px-tw*0.2,py);ctx2.lineTo(px,py-th*0.2);
+        ctx2.lineTo(px+tw*0.2,py);ctx2.lineTo(px,py+th*0.2);ctx2.closePath();
+        ctx2.fillStyle="#4a96d8";ctx2.fill();ctx2.strokeStyle="#bfe2fb";ctx2.lineWidth=1.5;ctx2.stroke();}
+      break;
+    case "clock": isoBox(cx,cy,tw*0.7,th,86*s,b.wall,b.roof);
+      ctx2.fillStyle="#fffdf4";ctx2.beginPath();ctx2.arc(cx,cy-72*s,11*s+2,0,7);ctx2.fill();
+      ctx2.strokeStyle="#8a6a4a";ctx2.lineWidth=2;ctx2.stroke();
+      ctx2.beginPath();ctx2.moveTo(cx,cy-72*s);
+      ctx2.lineTo(cx+Math.sin(t*0.6)*8*s,cy-72*s-Math.cos(t*0.6)*8*s);ctx2.stroke();break;
+    case "ferris":{
+      ctx2.strokeStyle="#c86a9a";ctx2.lineWidth=Math.max(3,4*s);
+      ctx2.beginPath();ctx2.moveTo(cx-18*s,cy+6);ctx2.lineTo(cx,cy-44*s);
+      ctx2.lineTo(cx+18*s,cy+6);ctx2.stroke();
+      var fa=t*0.5,fr=38*s;
+      ctx2.strokeStyle="#e876a8";ctx2.beginPath();ctx2.arc(cx,cy-44*s,fr,0,7);ctx2.stroke();
+      var cabCols=["#f28b82","#f2b84d","#5ecf8f","#6ab8e8","#a87ad8","#f29ac0","#7ad8c8","#f28b5c"];
+      for(var f2=0;f2<8;f2++){var a2=fa+f2*Math.PI/4;
+        var fx=cx+Math.cos(a2)*fr,fy=cy-44*s+Math.sin(a2)*fr;
+        ctx2.strokeStyle="rgba(200,106,154,.6)";ctx2.lineWidth=1.5;
+        ctx2.beginPath();ctx2.moveTo(cx,cy-44*s);ctx2.lineTo(fx,fy);ctx2.stroke();
+        ctx2.fillStyle=cabCols[f2];ctx2.beginPath();ctx2.arc(fx,fy+5*s,6*s+1,0,7);ctx2.fill();}
+      break;}
+    case "castle": isoBox(cx,cy,tw,th,58*s,b.wall,b.roof);
+      [-0.3,0.3].forEach(function(off){
+        isoBox(cx+off*tw,cy+2,tw*0.42,th*0.42,76*s,b.wall,b.roof);});break;
+    case "rocket":
+      diamond(cx,cy,tw*0.9,th*0.9,"#d8dde8");
+      ctx2.fillStyle="#ffffff";ctx2.beginPath();
+      ctx2.ellipse(cx,cy-44*s,13*s,34*s,0,0,7);ctx2.fill();
+      ctx2.fillStyle="#e86a6a";ctx2.beginPath();
+      ctx2.moveTo(cx-13*s,cy-58*s);ctx2.quadraticCurveTo(cx,cy-92*s,cx+13*s,cy-58*s);ctx2.closePath();ctx2.fill();
+      ctx2.beginPath();ctx2.moveTo(cx-12*s,cy-26*s);ctx2.lineTo(cx-24*s,cy-6*s);ctx2.lineTo(cx-10*s,cy-10*s);ctx2.closePath();ctx2.fill();
+      ctx2.beginPath();ctx2.moveTo(cx+12*s,cy-26*s);ctx2.lineTo(cx+24*s,cy-6*s);ctx2.lineTo(cx+10*s,cy-10*s);ctx2.closePath();ctx2.fill();
+      ctx2.fillStyle="#7ec8e8";ctx2.beginPath();ctx2.arc(cx,cy-52*s,6*s+1,0,7);ctx2.fill();
+      break;
+    default: isoBox(cx,cy,tw,th,34*s,b.wall,b.roof);
+  }
+}
+var hoverTile=null,selectedTool=null,playing=false;
+function draw(){
+  var t=animT;
+  /* sky */
+  var sky=ctx2.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#a8ddf5");sky.addColorStop(0.5,"#cdeffd");sky.addColorStop(1,"#e6f9e8");
+  ctx2.fillStyle=sky;ctx2.fillRect(0,0,W,H);
+  /* sun */
+  ctx2.fillStyle="#ffe89a";ctx2.beginPath();ctx2.arc(W-52,54,26,0,7);ctx2.fill();
+  ctx2.fillStyle="rgba(255,232,154,.4)";ctx2.beginPath();ctx2.arc(W-52,54,38,0,7);ctx2.fill();
+  /* clouds */
+  ctx2.fillStyle="rgba(255,255,255,.92)";
+  clouds.forEach(function(c){
+    var cx=((c.x+t*c.v)%1.2-0.1)*W,cy=26+c.y*H*0.5,s=c.s;
+    ctx2.beginPath();
+    ctx2.ellipse(cx,cy,34*s,15*s,0,0,7);ctx2.ellipse(cx-24*s,cy+5*s,22*s,11*s,0,0,7);
+    ctx2.ellipse(cx+26*s,cy+5*s,24*s,12*s,0,0,7);ctx2.fill();
+  });
+  /* distant hills */
+  ctx2.fillStyle="#b5e3c8";
+  ctx2.beginPath();ctx2.ellipse(W*0.12,H*0.62,W*0.42,H*0.2,0,Math.PI,0);ctx2.fill();
+  ctx2.fillStyle="#a2dabd";
+  ctx2.beginPath();ctx2.ellipse(W*0.9,H*0.64,W*0.45,H*0.22,0,Math.PI,0);ctx2.fill();
+
+  var L=isoLayout(),size=S.size;
+  /* island base */
+  var topC=tileCenter(0,0,L),rightC=tileCenter(size-1,0,L),botC=tileCenter(size-1,size-1,L),leftC=tileCenter(0,size-1,L);
+  var depth=26;
+  ctx2.beginPath();
+  ctx2.moveTo(leftC.x-L.tw/2,leftC.y);ctx2.lineTo(botC.x,botC.y+L.th/2);
+  ctx2.lineTo(botC.x,botC.y+L.th/2+depth);ctx2.lineTo(leftC.x-L.tw/2,leftC.y+depth);ctx2.closePath();
+  ctx2.fillStyle="#c9a876";ctx2.fill();
+  ctx2.beginPath();
+  ctx2.moveTo(rightC.x+L.tw/2,rightC.y);ctx2.lineTo(botC.x,botC.y+L.th/2);
+  ctx2.lineTo(botC.x,botC.y+L.th/2+depth);ctx2.lineTo(rightC.x+L.tw/2,rightC.y+depth);ctx2.closePath();
+  ctx2.fillStyle="#b8935e";ctx2.fill();
+  /* tiles */
+  for(var y=0;y<size;y++)for(var x=0;x<size;x++){
+    var c=tileCenter(x,y,L);
+    var id=S.grid[y*MAX_SIZE+x];
+    var col=((x+y)%2===0)?"#a8e6b0":"#97db9f";
+    if(id==="park")col="#8fd89c";
+    diamond(c.x,c.y,L.tw-2,L.th-1,col);
+  }
+  /* hover / selected preview */
+  if(playing&&hoverTile){
+    var hc=tileCenter(hoverTile.x,hoverTile.y,L);
+    var hid=S.grid[hoverTile.y*MAX_SIZE+hoverTile.x];
+    var ok=selectedTool==="bulldoze"?!!hid:(selectedTool&&!hid);
+    diamond(hc.x,hc.y,L.tw-2,L.th-1,ok?"rgba(255,214,110,.75)":"rgba(242,120,120,.6)");
+    if(selectedTool&&selectedTool!=="bulldoze"&&!hid){
+      ctx2.globalAlpha=0.65;drawBuilding(selectedTool,hc.x,hc.y,L,t);ctx2.globalAlpha=1;
+    }
+  }
+  /* buildings back-to-front */
+  for(var s2=0;s2<=(size-1)*2;s2++)for(var x2=0;x2<size;x2++){
+    var y2=s2-x2;if(y2<0||y2>=size)continue;
+    var bid=S.grid[y2*MAX_SIZE+x2];if(!bid)continue;
+    var bc=tileCenter(x2,y2,L);
+    drawBuilding(bid,bc.x,bc.y,L,t);
+  }
+  /* citizens strolling (dots on paths) */
+  var stats=computeStats(S.grid,S.size);
+  var walkers=Math.min(14,Math.floor(S.pop/8));
+  for(var wi=0;wi<walkers;wi++){
+    var ph=(t*0.05+wi*0.37)%1,wx,wy;
+    var lane=wi%size;
+    var p1=tileCenter(lane,0,L),p2=tileCenter(lane,size-1,L);
+    wx=p1.x+(p2.x-p1.x)*ph;wy=p1.y+(p2.y-p1.y)*ph+Math.sin(t*6+wi)*1.5;
+    ctx2.fillStyle=["#f28b82","#6ab8e8","#f2b84d","#a87ad8","#5ecf8f"][wi%5];
+    ctx2.beginPath();ctx2.arc(wx,wy-5,4,0,7);ctx2.fill();
+    ctx2.fillStyle="#ffe0c2";ctx2.beginPath();ctx2.arc(wx,wy-11,3.2,0,7);ctx2.fill();
+  }
+  /* particles + floaters */
+  particles=particles.filter(function(p){return p.life>0;});
+  particles.forEach(function(p){
+    p.life-=0.016;p.x+=p.vx;p.y+=p.vy;p.vy+=0.12;
+    ctx2.globalAlpha=Math.max(0,p.life);ctx2.fillStyle=p.col;
+    ctx2.beginPath();ctx2.arc(p.x,p.y,p.r,0,7);ctx2.fill();ctx2.globalAlpha=1;
+  });
+  floaters=floaters.filter(function(f){return f.life>0;});
+  ctx2.font="bold 16px sans-serif";ctx2.textAlign="center";
+  floaters.forEach(function(f){
+    f.life-=0.016;f.y-=0.7;
+    ctx2.globalAlpha=Math.min(1,f.life);ctx2.fillStyle=f.col||"#c98a2b";
+    ctx2.fillText(f.text,f.x,f.y);ctx2.globalAlpha=1;
+  });
+}
+function burst(x,y,col){
+  for(var i=0;i<16;i++)particles.push({x:x,y:y,vx:(Math.random()-0.5)*4,vy:-Math.random()*3.4,
+    r:2+Math.random()*3,life:0.7+Math.random()*0.5,col:col||"#ffd66e"});
+}
+
+/* ================= UI ================= */
+function $(id){return document.getElementById(id);}
+var toastTimer=null;
+function toast(msg){
+  var el=$("toast");el.textContent=msg;el.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove("show");},2400);
+}
+function fmt(n){return Math.floor(n).toLocaleString("en-US");}
+function stats(){return computeStats(S.grid,S.size);}
+
+function refreshHUD(){
+  var st=stats(),goal=goalForLevel(S.level);
+  $("pillCoins").textContent="🪙 "+fmt(S.coins);
+  $("pillPop").textContent="👥 "+Math.floor(S.pop)+"/"+st.capacity;
+  $("pillHappy").textContent=(st.happiness>=70?"😄":st.happiness>=50?"😊":"😐")+" "+st.happiness+"%";
+  var pw=$("pillPower");
+  pw.textContent="⚡ "+st.powerDemand+"/"+st.powerSupply;
+  pw.classList.toggle("warn",!st.powered);
+  var gb=$("goalBar");
+  if(goalMet(st,S.pop,goal)){
+    gb.innerHTML="🎉 Goal complete! <button id='btnClaim'>Claim +"+fmt(goal.reward)+" 🪙</button>";
+    $("btnClaim").onclick=claimLevel;
+  }else{
+    gb.textContent="🏘️ Lv"+S.level+" goal: "+goal.text+"  (👥"+Math.floor(S.pop)+" · 😊"+st.happiness+"%)";
+  }
+  $("btnMusic").classList.toggle("off",!S.music);
+  $("btnSfx").classList.toggle("off",!S.sfx);
+  refreshTools();
+}
+function toolList(){
+  var list=ALL_BUILDINGS.filter(function(b){return b.unlock<=S.level+1;});
+  return list;
+}
+function refreshTools(){
+  var row=$("toolRow");row.innerHTML="";
+  var st=stats();
+  toolList().forEach(function(b){
+    var locked=b.unlock>S.level;
+    var placed=b.landmark&&st.counts[b.id]>0;
+    var btn=document.createElement("button");
+    btn.className="tool"+(selectedTool===b.id?" sel":"")+(locked||placed?" locked":"");
+    btn.innerHTML="<div class='ic'>"+b.icon+"</div><div class='nm'>"+b.name+"</div>"+
+      "<div class='ct"+(S.coins<b.cost?" cant":"")+"'>"+
+      (locked?"🔒 Lv"+b.unlock:placed?"✓ Built":"🪙 "+fmt(b.cost))+"</div>";
+    btn.onclick=function(){
+      AudioSys.unlock();
+      if(locked){toast("🔒 Unlocks at Town Level "+b.unlock);AudioSys.error();return;}
+      if(placed){toast(b.icon+" "+b.name+" is already built!");return;}
+      selectedTool=(selectedTool===b.id)?null:b.id;
+      AudioSys.pop();updateHint();refreshTools();
+    };
+    row.appendChild(btn);
+  });
+  /* bulldoze + rewarded funds */
+  var bd=document.createElement("button");
+  bd.className="tool"+(selectedTool==="bulldoze"?" sel":"");
+  bd.innerHTML="<div class='ic'>🚜</div><div class='nm'>Bulldoze</div><div class='ct'>50% refund</div>";
+  bd.onclick=function(){AudioSys.unlock();
+    selectedTool=(selectedTool==="bulldoze")?null:"bulldoze";AudioSys.pop();updateHint();refreshTools();};
+  row.appendChild(bd);
+  var rf=document.createElement("button");
+  rf.className="tool";
+  rf.innerHTML="<div class='ic'>🎬</div><div class='nm'>Free Funds</div><div class='ct'>+🪙 "+fmt(rewardedFunds(S.level))+"</div>";
+  rf.onclick=function(){
+    AudioSys.unlock();
+    CG.rewarded(function(ok){
+      if(ok){S.coins+=rewardedFunds(S.level);AudioSys.coin();
+        toast("🎉 +"+fmt(rewardedFunds(S.level))+" coins!");save();refreshHUD();}
+      else toast("No reward this time — try again!");
+    });
+  };
+  row.appendChild(rf);
+}
+function updateHint(){
+  var h=$("hintLine");
+  if(!selectedTool){h.textContent="Pick a building, then tap a grass tile!  ·  Taxes: +"+stats().incomePerMin+" 🪙/min";return;}
+  if(selectedTool==="bulldoze"){h.textContent="🚜 Tap a building to bulldoze it (50% refund)";return;}
+  var b=buildingById(selectedTool);
+  h.textContent=b.icon+" "+b.name+" — "+b.desc+" · tap a grass tile to build";
+}
+function showModal(title,bodyHTML,buttons){
+  $("modalTitle").innerHTML=title;
+  $("modalBody").innerHTML=bodyHTML;
+  var box=$("modalBtns");box.innerHTML="";
+  buttons.forEach(function(btn){
+    var b=document.createElement("button");
+    b.className="bigBtn "+(btn.cls||"btnGreen");b.innerHTML=btn.label;
+    b.onclick=function(){$("modal").classList.add("hidden");if(btn.fn)btn.fn();};
+    box.appendChild(b);
+  });
+  $("modal").classList.remove("hidden");
+}
+
+/* ================= actions ================= */
+function tryBuild(x,y){
+  var idx=y*MAX_SIZE+x,id=S.grid[idx];
+  var c=tileCenter(x,y,isoLayout());
+  if(selectedTool==="bulldoze"){
+    if(!id){toast("Nothing to bulldoze there!");return;}
+    var refund=bulldozeRefund(id);
+    S.grid[idx]=null;S.coins+=refund;
+    burst(c.x,c.y,"#c9b8a8");floaters.push({x:c.x,y:c.y-30,text:"+"+refund+" 🪙",life:1.2});
+    AudioSys.pop();save();refreshHUD();updateHint();return;
+  }
+  if(!selectedTool){if(id){var b0=buildingById(id);toast(b0.icon+" "+b0.name+" — "+b0.desc);}return;}
+  var b=buildingById(selectedTool);
+  if(id){toast("That tile is taken! Pick empty grass 🌿");AudioSys.error();return;}
+  if(b.landmark&&stats().counts[b.id]>0){toast("Already built!");return;}
+  if(S.coins<b.cost){
+    toast("Need "+fmt(b.cost-S.coins)+" more 🪙 — taxes are coming in!");
+    AudioSys.error();return;
+  }
+  S.coins-=b.cost;S.grid[idx]=b.id;S.builtTotal++;
+  burst(c.x,c.y-20,"#ffd66e");burst(c.x,c.y-10,"#8fe3ae");
+  floaters.push({x:c.x,y:c.y-46,text:b.icon+" "+b.name,life:1.3,col:"#3a8a6a"});
+  AudioSys.build();
+  if(b.landmark)AudioSys.fanfare();
+  save();refreshHUD();updateHint();
+}
+function claimLevel(){
+  var goal=goalForLevel(S.level);
+  S.coins+=goal.reward;S.level++;
+  var notes=[];
+  ALL_BUILDINGS.forEach(function(b){if(b.unlock===S.level)notes.push(b.icon+" "+b.name);});
+  if(goal.expand&&goal.expand>S.size){S.size=goal.expand;notes.push("🗺️ Land expanded to "+S.size+"×"+S.size+"!");}
+  AudioSys.fanfare();save();refreshHUD();updateHint();
+  showModal("🎉 Town Level "+S.level+"!",
+    "<p>Your tiny town is growing! You earned <b>+"+fmt(goal.reward)+" 🪙</b>.</p>"+
+    (notes.length?"<p>🔓 Unlocked: <b>"+notes.join(" · ")+"</b></p>":"")+
+    "<p>Next goal: "+goalForLevel(S.level).text+"</p>",
+    [{label:"Keep Building! 🏗️",fn:function(){CG.midgame();}}]);
+}
+function claimDaily(fromMenu){
+  var today=dateStr(),yest=dateStr(new Date(Date.now()-86400000));
+  var ds=dailyState(S.daily.last,today,yest);
+  if(!ds.canClaim){
+    showModal("🎁 Daily Grant","<p>You already claimed today's grant.<br>"+
+      "🔥 Streak: <b>"+S.daily.streak+" day"+(S.daily.streak===1?"":"s")+"</b> — come back tomorrow!</p>",
+      [{label:"OK"}]);
+    return;
+  }
+  S.daily.streak=(S.daily.last===yest)?S.daily.streak+1:1;
+  S.daily.last=today;
+  var amount=dailyGrant(S.daily.streak);
+  S.coins+=amount;AudioSys.coin();save();refreshHUD();
+  showModal("🎁 Daily Grant",
+    "<p>🔥 <b>"+S.daily.streak+"-day streak!</b></p><p style='font-size:26px'><b>+"+fmt(amount)+" 🪙</b></p>"+
+    "<p class='smallNote'>Come back tomorrow to grow your streak.</p>",
+    [{label:"Collect! 🎉"}]);
+}
+function checkOffline(){
+  var away=Date.now()-(S.lastSeen||Date.now());
+  if(away<10*60000)return;
+  var earned=offlineEarnings(stats().incomePerMin,away);
+  if(earned<10)return;
+  S.coins+=earned;save();refreshHUD();
+  showModal("🌅 Welcome Back!",
+    "<p>While you were away, your citizens paid taxes:</p>"+
+    "<p style='font-size:26px'><b>+"+fmt(earned)+" 🪙</b></p>"+
+    "<p class='smallNote'>(50% rate, up to "+OFFLINE_CAP_H+" hours)</p>",
+    [{label:"Collect! 🎉"},
+     {label:"🎬 Double it (watch ad)",cls:"btnOrange",fn:function(){
+        CG.rewarded(function(ok){if(ok){S.coins+=earned;AudioSys.coin();save();refreshHUD();
+          toast("🎉 Doubled! +"+fmt(earned)+" 🪙");}});}}]);
+}
+
+/* ================= game loop / economy tick ================= */
+var lastTick=Date.now(),saveCounter=0;
+function tick(){
+  var now=Date.now(),dt=Math.min(5,(now-lastTick)/1000);lastTick=now;
+  if(playing){
+    var st=stats();
+    S.coins+=st.incomePerMin/60*dt;                    /* taxes */
+    var diff=st.popTarget-S.pop;                       /* citizens move in/out gently */
+    S.pop+=Math.sign(diff)*Math.min(Math.abs(diff),Math.max(0.4,Math.abs(diff)*0.08)*dt*2);
+    if(Math.abs(st.popTarget-S.pop)<0.6)S.pop=st.popTarget;
+    refreshHUD();
+    if(++saveCounter>=10){saveCounter=0;save();}
+  }
+}
+setInterval(tick,1000);
+var lastFrame=performance.now();
+function frame(now){
+  animT+=(now-lastFrame)/1000;lastFrame=now;
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ================= input ================= */
+function pointerPos(e){
+  var r=canvas.getBoundingClientRect();
+  var p=e.touches&&e.touches[0]?e.touches[0]:e;
+  return{x:p.clientX-r.left,y:p.clientY-r.top};
+}
+canvas.addEventListener("pointermove",function(e){
+  if(!playing)return;var p=pointerPos(e);hoverTile=pickTile(p.x,p.y);
+});
+canvas.addEventListener("pointerdown",function(e){
+  AudioSys.unlock();
+  if(!playing)return;
+  var p=pointerPos(e),tile=pickTile(p.x,p.y);
+  hoverTile=tile;
+  if(tile)tryBuild(tile.x,tile.y);
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden)save();
+});
+
+/* ================= flow ================= */
+function startGame(){
+  $("menu").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  $("goalBar").classList.remove("hidden");
+  $("buildBar").classList.remove("hidden");
+  if(!playing){playing=true;CG.gameplayStart();}
+  AudioSys.unlock();refreshHUD();updateHint();
+  checkOffline();
+}
+function toMenu(){
+  playing=false;CG.gameplayStop();save();
+  $("hud").classList.add("hidden");$("goalBar").classList.add("hidden");
+  $("buildBar").classList.add("hidden");
+  $("menuStats").textContent="🏘️ Town Level "+S.level+" · 👥 "+Math.floor(S.pop)+" citizens · 🪙 "+fmt(S.coins);
+  $("menu").classList.remove("hidden");
+}
+$("btnPlay").onclick=startGame;
+$("btnMenu").onclick=toMenu;
+$("btnHow").onclick=function(){$("howto").classList.remove("hidden");};
+$("btnHowClose").onclick=function(){$("howto").classList.add("hidden");};
+$("btnDaily").onclick=function(){AudioSys.unlock();claimDaily(false);};
+$("btnMenuDaily").onclick=function(){AudioSys.unlock();claimDaily(true);};
+$("btnMusic").onclick=function(){S.music=!S.music;save();refreshHUD();toast(S.music?"♫ Music on":"♫ Music off");};
+$("btnSfx").onclick=function(){S.sfx=!S.sfx;save();refreshHUD();toast(S.sfx?"♪ Sound on":"♪ Sound off");};
+
+/* ================= init ================= */
+load();
+CG.init();
+resize();
+setTimeout(resize,60);
+$("menuStats").textContent=S.builtTotal>0?
+  "🏘️ Town Level "+S.level+" · 👥 "+Math.floor(S.pop)+" citizens · 🪙 "+fmt(S.coins):
+  "A brand-new town awaits its mayor — that's you! 🎩";
+refreshHUD();
+requestAnimationFrame(frame);
+
+/* exposed for tests */
+var TT={BUILDINGS:BUILDINGS,LANDMARKS:LANDMARKS,ALL_BUILDINGS:ALL_BUILDINGS,GOALS:GOALS,
+  computeStats:computeStats,goalForLevel:goalForLevel,goalMet:goalMet,
+  bulldozeRefund:bulldozeRefund,rewardedFunds:rewardedFunds,dailyGrant:dailyGrant,
+  dailyState:dailyState,offlineEarnings:offlineEarnings,buildingById:buildingById,
+  START_COINS:START_COINS,START_SIZE:START_SIZE,MAX_SIZE:MAX_SIZE,
+  isoLayout:isoLayout,tileCenter:tileCenter,pickTile:pickTile,
+  startGame:startGame,toMenu:toMenu,tryBuild:tryBuild,claimLevel:claimLevel,
+  setTool:function(id){selectedTool=id;},
+  getState:function(){return S;}};
+if(typeof window!=="undefined")window.TT=TT;
+</script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sunny Farm Merge</title>
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:"Trebuchet MS",Verdana,sans-serif;background:#7ec850;color:#3b2a16}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+#app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;padding:6px;gap:6px;max-width:760px;margin:0 auto}
+#hud{width:100%;display:flex;gap:5px;align-items:center}
+.pill{background:rgba(255,250,230,.94);border:3px solid #8a5a2b;border-radius:999px;padding:4px 10px;font-weight:900;font-size:15px;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#goal{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:42px;height:42px;flex:none;border-radius:50%;border:3px solid #8a5a2b;background:#fff7dd;font-size:19px;font-weight:900;cursor:pointer;color:#5b3a17}
+#orders{width:100%;display:flex;gap:6px}
+.order{flex:1;background:rgba(255,252,240,.96);border:3px solid #c98a3d;border-radius:14px;padding:4px 6px;display:flex;align-items:center;gap:6px;cursor:pointer;min-height:56px}
+.order.ready{border-color:#2e9e44;box-shadow:0 0 0 3px #b6f0c0,0 3px 0 rgba(0,0,0,.2)}
+.order .face{font-size:28px}.order .want{font-size:24px}.order small{display:block;font-weight:800;color:#7a5a28}
+.order b{font-size:13px}
+#boardWrap{width:min(96vw,560px);flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#board{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:100%;background:rgba(122,78,35,.88);border:5px solid #6d431c;border-radius:18px;padding:7px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.cell{aspect-ratio:1;background:linear-gradient(#a9743c,#8f5d2c);border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;border:2px solid rgba(255,235,190,.25)}
+.cell.sel{outline:4px solid #fff176;z-index:2}.cell.need{outline:3px dashed #7CFC98}
+.tile{font-size:clamp(24px,7vw,44px);line-height:1;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35));pointer-events:none;transition:transform .15s}
+.tile.pop{animation:pop .3s}@keyframes pop{40%{transform:scale(1.35) rotate(-6deg)}}
+.badge{position:absolute;right:2px;bottom:2px;background:#fff;color:#6d431c;border:2px solid #8a5a2b;border-radius:999px;font-size:11px;font-weight:900;padding:0 5px;pointer-events:none}
+#gens{width:100%;display:flex;gap:6px}
+.gen{flex:1;border:3px solid #6d431c;border-radius:16px;padding:6px 4px;font-weight:900;cursor:pointer;color:#402a10;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.gen small{display:block;font-size:11px}.gen:disabled{opacity:.55}
+#gen0{background:linear-gradient(#ffe082,#ffb300)}#gen1{background:linear-gradient(#fff3e0,#ffcc80)}#gen2{background:linear-gradient(#f8bbd0,#f48fb1)}
+#tools{width:100%;display:flex;gap:6px}
+.tool{flex:1;padding:9px 2px;border-radius:999px;border:3px solid #6d431c;background:#fff7dd;font-weight:900;cursor:pointer;color:#5b3a17;font-size:14px}
+.overlay{position:fixed;inset:0;z-index:10;background:rgba(40,60,20,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+.card{background:#fffbe9;border:5px solid #8a5a2b;border-radius:24px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.card h1{margin:2px 0;font-size:clamp(30px,8vw,48px);color:#c62828;text-shadow:2px 2px 0 #ffe082}
+.card h2{margin:4px 0;color:#2e7d32}
+.big{display:block;width:100%;margin:10px 0;padding:14px;border:none;border-radius:999px;background:linear-gradient(#66bb6a,#2e9e44);color:#fff;font-size:21px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #1b5e20}
+.big.alt{background:linear-gradient(#ffb300,#fb8c00);box-shadow:0 4px 0 #a65a00}
+.shoprow{display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:2px solid #e0c48f;border-radius:14px;padding:7px;margin:6px 0}
+.shoprow .e{font-size:32px}.shoprow div{flex:1}.shoprow small{display:block;color:#7a5a28;font-weight:700}
+.buy{border:none;border-radius:999px;padding:9px 12px;background:#ffb300;font-weight:900;cursor:pointer}.buy:disabled{opacity:.5}
+#toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:20;background:rgba(59,42,22,.94);color:#fff;padding:10px 18px;border-radius:999px;font-weight:900;opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center}
+.float{position:fixed;z-index:15;font-weight:900;color:#fff;text-shadow:2px 2px 0 #2e7d32;pointer-events:none;animation:up 1s forwards;font-size:22px}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+.hidden{display:none!important}
+@media(max-height:560px){.order{min-height:44px}.order .face{font-size:20px}.tool{padding:6px}.gen{padding:3px}}
+</style></head><body>
+<canvas id="bg"></canvas>
+<div id="app">
+ <div id="hud">
+  <div class="pill" id="coins">🪙 0</div><div class="pill" id="goal">Sunny Farm</div><div class="pill" id="stars">⭐ 0</div>
+  <button class="iconbtn" id="musicBtn" title="Music">♫</button><button class="iconbtn" id="sfxBtn" title="Sound">♪</button>
+ </div>
+ <div id="orders"></div>
+ <div id="boardWrap"><div id="board"></div></div>
+ <div id="gens"></div>
+ <div id="tools">
+  <button class="tool" id="undoBtn">↩ Undo</button><button class="tool" id="sellBtn">💰 Sell</button>
+  <button class="tool" id="shopBtn">🏡 Farm</button><button class="tool" id="dailyBtn">📅 Daily</button><button class="tool" id="helpBtn">❓ Help</button>
+ </div>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="title"><div class="card">
+ <div style="font-size:64px">🌻🐔🚜</div><h1>Sunny Farm Merge</h1>
+ <p><b>Merge seeds into golden harvests, eggs into golden geese!</b><br>Fill neighbor orders, build your farm through the seasons. No lives, no timers — just cozy merging.</p>
+ <button class="big" id="playBtn">▶ Play</button>
+ <p id="titleMeta"></p>
+</div></div>
+<div class="overlay hidden" id="modal"><div class="card" id="modalCard"></div></div>
+
+<script>
+"use strict";
+/* ===== Pure logic (testable) ===== */
+const CHAINS=[
+ {name:"Crop",gen:"Seed Sack",genIcon:"🌰",unlock:1,color:"#66bb6a",items:[["Seed","🌱"],["Sprout","🌿"],["Wheat","🌾"],["Corn","🌽"],["Pumpkin","🎃"],["Sunflower","🌻"],["Golden Harvest","👑"]]},
+ {name:"Animal",gen:"Hen Coop",genIcon:"🏠",unlock:1,color:"#ffb74d",items:[["Egg","🥚"],["Chick","🐣"],["Hen","🐔"],["Rooster","🐓"],["Turkey","🦃"],["Pig","🐷"],["Golden Goose","🦢"]]},
+ {name:"Orchard",gen:"Orchard Crate",genIcon:"🧺",unlock:3,color:"#f48fb1",items:[["Blossom","🌸"],["Apple","🍎"],["Pear","🍐"],["Grapes","🍇"],["Watermelon","🍉"],["Pineapple","🍍"],["Golden Apple","✨"]]}
+];
+const MAXT=6, COLS=6, ROWS=5, CELLS=COLS*ROWS;
+const SEASONS=[{name:"Spring",icon:"🌸",sky:"#aee3ff",field:"#7ec850",fav:0},{name:"Summer",icon:"☀️",sky:"#8fd8ff",field:"#5cb83a",fav:1},{name:"Autumn",icon:"🍂",sky:"#ffd9a0",field:"#c98a3d",fav:2},{name:"Winter",icon:"❄️",sky:"#d6ecff",field:"#e8f4f8",fav:0}];
+const BUILDINGS=[["Red Barn","🏠",150,1],["Silo","🗼",400,3],["Windmill","🌬️",900,7],["Greenhouse","🌿",2000,15],["Farm Pond","🦆",4500,32],["Stable","🐴",10000,70],["Market Stall","🏪",22000,150],["Grand Farmhouse","🏡",50000,340]];
+function levelOf(stars){return 1+Math.floor(Math.sqrt(stars/6));}
+function seasonOf(level){return SEASONS[(level-1)%4];}
+function itemValue(c,t){return Math.round(12*Math.pow(3,t)*(c===2?1.4:1));}
+function sellValue(c,t){return Math.max(2,Math.floor(itemValue(c,t)*0.5));}
+function canMerge(a,b){return !!a&&!!b&&a.c===b.c&&a.t===b.t&&a.t<MAXT;}
+function bestTier(board,c){let m=-1;for(const x of board)if(x&&x.c===c)m=Math.max(m,x.t);return m;}
+function makeOrder(rng,board,level,season){
+ const unlocked=CHAINS.map((ch,i)=>i).filter(i=>level>=CHAINS[i].unlock);
+ const c=unlocked[Math.floor(rng()*unlocked.length)];
+ const cap=Math.min(4,bestTier(board,c)+1); // reachable: at most best+1, never top tiers early
+ const t=Math.max(0,Math.floor(Math.pow(rng(),1.4)*(cap+1)));
+ let reward=Math.round(itemValue(c,t)*2.2)+20;
+ if(season&&season.fav===c)reward=Math.round(reward*1.25);
+ return{c,t,reward,stars:1+t};
+}
+function offlineEarnings(perSec,elapsedMs){
+ const capped=Math.min(elapsedMs,8*3600*1000);
+ return Math.floor(perSec*(capped/1000)*0.5);
+}
+function incomePerSec(owned){return owned.reduce((s,i)=>s+BUILDINGS[i][3],0);}
+function spawnTier(rng,level,genLevel){const p2=0.08+0.04*genLevel+(level>=5?0.05:0);return rng()<p2?1:0;}
+function dailyReward(streak){return 200+50*Math.min(streak,7);}
+/* economy sim helper: greedy bot orders/hour estimate */
+function simEconomy(seed,steps){
+ let s=seed>>>0;const rng=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
+ let board=new Array(CELLS).fill(null),coins=100,stars=0,ordersDone=0,merges=0;
+ for(let step=0;step<steps;step++){
+  const lvl=levelOf(stars),season=seasonOf(lvl);
+  // fulfill any order we can
+  const ord=makeOrder(rng,board,lvl,season);
+  const idx=board.findIndex(x=>x&&x.c===ord.c&&x.t===ord.t);
+  if(idx>=0&&step%3===0){board[idx]=null;coins+=ord.reward;stars+=ord.stars;ordersDone++;continue;}
+  // merge if possible
+  let merged=false;
+  outer:for(let i=0;i<CELLS;i++)for(let j=i+1;j<CELLS;j++)if(canMerge(board[i],board[j])){board[j]={c:board[i].c,t:board[i].t+1};board[i]=null;merges++;merged=true;break outer;}
+  if(merged)continue;
+  const empty=board.indexOf(null);
+  if(empty>=0){const unlocked=CHAINS.map((ch,i)=>i).filter(i=>lvl>=CHAINS[i].unlock);const c=unlocked[Math.floor(rng()*unlocked.length)];board[empty]={c,t:spawnTier(rng,lvl,0)};}
+  else{ // sell lowest
+   let li=0;board.forEach((x,i)=>{if(x&&itemValue(x.c,x.t)<itemValue(board[li].c,board[li].t))li=i;});
+   coins+=sellValue(board[li].c,board[li].t);board[li]=null;
+  }
+ }
+ return{coins,stars,level:levelOf(stars),ordersDone,merges,filled:board.filter(Boolean).length};
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={CHAINS,SEASONS,BUILDINGS,MAXT,CELLS,levelOf,seasonOf,itemValue,sellValue,canMerge,bestTier,makeOrder,offlineEarnings,incomePerSec,spawnTier,dailyReward,simEconomy};}
+
+/* ===== CrazyGames SDK (isolated, swappable) ===== */
+const CG={sdk:null,ready:false,
+ init(){try{if(window.CrazyGames&&CrazyGames.SDK){this.sdk=CrazyGames.SDK;const p=this.sdk.init&&this.sdk.init();if(p&&p.then)p.then(()=>{this.ready=true;this.call("game","loadingStop");}).catch(()=>{});else this.ready=true;}}catch(e){}},
+ call(ns,fn,...a){try{if(this.sdk&&this.sdk[ns]&&this.sdk[ns][fn])return this.sdk[ns][fn](...a);}catch(e){}return null;},
+ gameplayStart(){this.call("game","gameplayStart");},gameplayStop(){this.call("game","gameplayStop");},
+ midgame(){try{const r=this.call("ad","requestAd","midgame",{adFinished:()=>{},adError:()=>{},adStarted:()=>{}});if(r&&r.catch)r.catch(()=>{});}catch(e){}},
+ rewarded(cb){let done=false;const fin=ok=>{if(!done){done=true;cb(ok);}};
+   try{if(!this.sdk||!this.sdk.ad){fin(true);return;} // local fallback: grant
+   const r=this.sdk.ad.requestAd("rewarded",{adFinished:()=>fin(true),adError:()=>fin(false),adStarted:()=>{}});
+   if(r&&r.catch)r.catch(()=>fin(false));setTimeout(()=>fin(false),90000);}catch(e){fin(true);}},
+ save(d){try{localStorage.setItem("sunnyFarmMerge",JSON.stringify(d));}catch(e){}
+   try{if(this.sdk&&this.sdk.data)this.sdk.data.setItem("sunnyFarmMerge",JSON.stringify(d));}catch(e){}},
+ load(){try{const s=localStorage.getItem("sunnyFarmMerge");if(s)return JSON.parse(s);}catch(e){}
+   try{if(this.sdk&&this.sdk.data){const s=this.sdk.data.getItem("sunnyFarmMerge");if(s)return JSON.parse(s);}}catch(e){}return null;}
+};
+
+/* ===== Game state / UI ===== */
+let S=null,sel=-1,undoSnap=null,playing=false,audioCtx=null,musicTimer=null,noteI=0;
+const $=id=>document.getElementById(id);
+function defaultState(){return{board:new Array(CELLS).fill(null),coins:120,stars:0,orders:[],charges:[8,8,8],genLevel:[0,0,0],lastRefill:Date.now(),owned:[],ordersDone:0,streak:0,lastDaily:"",dailyStreak:0,lastSeen:Date.now(),music:true,sfx:true,seeded:false};}
+function save(){S.lastSeen=Date.now();CG.save(S);}
+function toast(m){const t=$("toast");t.textContent=m;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2200);}
+function floatText(txt,x,y){const d=document.createElement("div");d.className="float";d.textContent=txt;d.style.left=(x||innerWidth/2)+"px";d.style.top=(y||innerHeight/3)+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),1000);}
+function fmt(n){if(n>=1e6)return(n/1e6).toFixed(1)+"M";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return""+Math.floor(n);}
+/* audio: banjo-ish plucks */
+function ac(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();return audioCtx;}
+function pluck(freq,dur,vol,type){if(!S||!S.sfx&&type!=="music")return;const ctx=ac();if(!ctx)return;
+ const o=ctx.createOscillator(),g=ctx.createGain();o.type="triangle";o.frequency.value=freq;
+ g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);
+ o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}
+function sfx(kind,tier){if(!S.sfx)return;const base=392*Math.pow(1.122,tier||0);
+ if(kind==="merge"){pluck(base,.25,.18);setTimeout(()=>pluck(base*1.5,.3,.15),60);}
+ else if(kind==="coin"){pluck(987,.15,.15);setTimeout(()=>pluck(1318,.25,.15),70);}
+ else if(kind==="tap")pluck(660,.08,.07);else if(kind==="pop")pluck(523,.12,.12);}
+const BANJO=[392,440,494,587,659,587,494,440,392,494,587,784,659,587,494,440];
+function startMusic(){stopMusic();if(!S.music)return;musicTimer=setInterval(()=>{if(document.hidden||!playing)return;
+ const f=BANJO[noteI++%BANJO.length];pluck(f,.35,.05,"music");if(noteI%4===0)pluck(f/2,.5,.04,"music");},300);}
+function stopMusic(){if(musicTimer)clearInterval(musicTimer);musicTimer=null;}
+
+function drawBG(){const cv=$("bg"),ctx=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;
+ const season=S?seasonOf(levelOf(S.stars)):SEASONS[1],W=cv.width,H=cv.height;
+ ctx.fillStyle=season.sky;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#fff59d";ctx.beginPath();ctx.arc(W*.86,H*.12,44,0,7);ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.9)";[[.15,.1],[.45,.07],[.7,.16]].forEach(p=>{ctx.beginPath();ctx.ellipse(W*p[0],H*p[1],58,20,0,0,7);ctx.fill();});
+ ctx.fillStyle=season.field;ctx.fillRect(0,H*.62,W,H*.38);
+ ctx.fillStyle="rgba(0,0,0,.08)";for(let i=0;i<7;i++)ctx.fillRect(0,H*(.66+i*.05),W,4);
+ // red barn left
+ const bx=W*.04,by=H*.38,bw=Math.min(150,W*.2),bh=bw*.95;
+ ctx.fillStyle="#c62828";ctx.fillRect(bx,by,bw,bh);
+ ctx.fillStyle="#7f1d1d";ctx.beginPath();ctx.moveTo(bx-8,by);ctx.lineTo(bx+bw/2,by-bh*.45);ctx.lineTo(bx+bw+8,by);ctx.closePath();ctx.fill();
+ ctx.strokeStyle="#fff";ctx.lineWidth=5;ctx.strokeRect(bx+bw*.32,by+bh*.38,bw*.36,bh*.62);
+ ctx.beginPath();ctx.moveTo(bx+bw*.32,by+bh*.38);ctx.lineTo(bx+bw*.68,by+bh);ctx.moveTo(bx+bw*.68,by+bh*.38);ctx.lineTo(bx+bw*.32,by+bh);ctx.stroke();
+ // fence
+ ctx.fillStyle="#8a5a2b";for(let x=0;x<W;x+=46)ctx.fillRect(x,H*.60,8,34);ctx.fillRect(0,H*.615,W,6);ctx.fillRect(0,H*.645,W,6);
+ if(season.name==="Winter"){ctx.fillStyle="rgba(255,255,255,.85)";for(let i=0;i<60;i++){ctx.beginPath();ctx.arc((i*97)%W,(i*57)%H,3,0,7);ctx.fill();}}
+}
+function maxCharges(i){return 8+2*S.genLevel[i];}
+function refill(){const now=Date.now(),per=15000;let n=Math.floor((now-S.lastRefill)/per);
+ if(n>0){S.charges=S.charges.map((c,i)=>Math.min(maxCharges(i),c+n));S.lastRefill+=n*per;}}
+function ensureOrders(){const lvl=levelOf(S.stars),season=seasonOf(lvl);
+ while(S.orders.length<3)S.orders.push(makeOrder(Math.random,S.board,lvl,season));}
+function render(){
+ refill();ensureOrders();
+ const lvl=levelOf(S.stars),season=seasonOf(lvl);
+ $("coins").textContent="🪙 "+fmt(S.coins);$("stars").textContent="⭐ "+S.stars;
+ $("goal").textContent=`Lv ${lvl} · ${season.icon} ${season.name} · ${CHAINS[season.fav].name} +25%`;
+ $("musicBtn").textContent=S.music?"♫":"♫̸";$("sfxBtn").textContent=S.sfx?"♪":"♪̸";
+ const faces=["👩‍🌾","👨‍🌾","🧑‍🌾"];
+ $("orders").innerHTML=S.orders.map((o,i)=>{
+  const ready=S.board.some(x=>x&&x.c===o.c&&x.t===o.t);
+  return`<div class="order ${ready?"ready":""}" data-o="${i}"><span class="face">${faces[i]}</span><span class="want">${CHAINS[o.c].items[o.t][1]}</span><span><b>${CHAINS[o.c].items[o.t][0]}</b><small>🪙 ${o.reward} · ⭐ ${o.stars}${ready?" · READY!":""}</small></span></div>`;}).join("");
+ document.querySelectorAll(".order").forEach(el=>el.onclick=()=>fulfill(+el.dataset.o));
+ const need=new Set(S.orders.map(o=>o.c+"-"+o.t));
+ $("board").innerHTML=S.board.map((x,i)=>`<div class="cell ${i===sel?"sel":""} ${x&&need.has(x.c+"-"+x.t)?"need":""}" data-i="${i}">${x?`<span class="tile">${CHAINS[x.c].items[x.t][1]}</span><span class="badge">${x.t+1}</span>`:""}</div>`).join("");
+ document.querySelectorAll(".cell").forEach(el=>el.onclick=()=>tapCell(+el.dataset.i));
+ $("gens").innerHTML=CHAINS.map((ch,i)=>{
+  const locked=lvl<ch.unlock;
+  return`<button class="gen" id="gen${i}" ${locked||S.charges[i]<=0?"disabled":""}>${ch.genIcon} ${ch.gen}<small>${locked?"🔒 Farm Lv "+ch.unlock:"⚡ "+S.charges[i]+"/"+maxCharges(i)+" · tap to grow"}</small></button>`;}).join("");
+ CHAINS.forEach((ch,i)=>{const b=$("gen"+i);if(b)b.onclick=()=>spawn(i);});
+ drawBG();
+}
+function snapshot(){undoSnap=JSON.stringify({board:S.board,coins:S.coins,stars:S.stars,orders:S.orders,ordersDone:S.ordersDone});}
+function spawn(c){refill();if(S.charges[c]<=0){toast("Recharging… come back in a few seconds 🌾");return;}
+ const empty=S.board.map((x,i)=>x?-1:i).filter(i=>i>=0);
+ if(!empty.length){toast("Board full! Merge or sell something 🧺");return;}
+ S.charges[c]--;const i=empty[Math.floor(Math.random()*empty.length)];
+ S.board[i]={c,t:spawnTier(Math.random,levelOf(S.stars),S.genLevel[c])};sfx("pop");save();render();}
+function tapCell(i){ac();
+ if(sel===-1){if(S.board[i]){sel=i;sfx("tap");render();}return;}
+ if(sel===i){sel=-1;render();return;}
+ const a=S.board[sel],b=S.board[i];
+ if(canMerge(a,b)){snapshot();S.board[i]={c:a.c,t:a.t+1};S.board[sel]=null;sel=-1;
+  sfx("merge",a.t+1);floatText(CHAINS[a.c].items[a.t+1][1]+" "+CHAINS[a.c].items[a.t+1][0]+"!");
+  if(a.t+1===MAXT)toast("🌟 MAX tier! Sell it or fill a golden order!");}
+ else{S.board[i]=a;S.board[sel]=b;sel=-1;sfx("tap");}
+ save();render();}
+function fulfill(oi){const o=S.orders[oi];const idx=S.board.findIndex(x=>x&&x.c===o.c&&x.t===o.t);
+ if(idx<0){toast(`Grow a ${CHAINS[o.c].items[o.t][0]} ${CHAINS[o.c].items[o.t][1]} first!`);return;}
+ snapshot();const before=levelOf(S.stars);
+ S.board[idx]=null;S.coins+=o.reward;S.stars+=o.stars;S.ordersDone++;S.streak++;
+ if(S.streak%5===0){const bonus=50*S.streak/5;S.coins+=bonus;toast(`🔥 ${S.streak} order streak! +${bonus} bonus coins`);}
+ S.orders.splice(oi,1);ensureOrders();sfx("coin");floatText("+"+o.reward+" 🪙");
+ const after=levelOf(S.stars);
+ if(after>before){const season=seasonOf(after);toast(`🎉 Farm Lv ${after}! ${season.icon} ${season.name} season — ${CHAINS[season.fav].name} orders +25%`);sfx("merge",4);}
+ if(S.ordersDone%6===0)CG.midgame();
+ save();render();}
+function showModal(html){$("modalCard").innerHTML=html;$("modal").classList.remove("hidden");}
+function hideModal(){$("modal").classList.add("hidden");}
+function openShop(){const perSec=incomePerSec(S.owned);
+ let h=`<h2>🏡 Build Your Farm</h2><p>🪙 ${fmt(S.coins)} · Barn income <b>${perSec}/sec</b> (also while away!)</p>`;
+ BUILDINGS.forEach((b,i)=>{const owned=S.owned.includes(i);
+  h+=`<div class="shoprow"><span class="e">${b[1]}</span><div><b>${b[0]}</b><small>+${b[3]} coins/sec</small></div>${owned?"<b>✅</b>":`<button class="buy" data-b="${i}" ${S.coins<b[2]?"disabled":""}>🪙 ${fmt(b[2])}</button>`}</div>`;});
+ h+=`<h2>⚡ Generator Upgrades</h2>`;
+ CHAINS.forEach((ch,i)=>{const cost=300*Math.pow(2,S.genLevel[i]);
+  h+=`<div class="shoprow"><span class="e">${ch.genIcon}</span><div><b>${ch.gen} Lv ${S.genLevel[i]+1}</b><small>+2 charges, better sprouts</small></div><button class="buy" data-g="${i}" ${S.coins<cost?"disabled":""}>🪙 ${fmt(cost)}</button></div>`;});
+ h+=`<button class="big" onclick="hideModal()">Close</button>`;
+ showModal(h);
+ document.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>{const i=+b.dataset.b;if(S.coins>=BUILDINGS[i][2]){S.coins-=BUILDINGS[i][2];S.owned.push(i);sfx("coin");save();render();openShop();}});
+ document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const i=+b.dataset.g,cost=300*Math.pow(2,S.genLevel[i]);if(S.coins>=cost){S.coins-=cost;S.genLevel[i]++;S.charges[i]=maxCharges(i);sfx("coin");save();render();openShop();}});}
+function openDaily(){const today=new Date().toDateString();const claimed=S.lastDaily===today;
+ showModal(`<h2>📅 Daily Harvest</h2><div style="font-size:56px">🧺🌻</div>
+ <p>Streak: <b>${S.dailyStreak} day(s)</b><br>${claimed?"Come back tomorrow for more!":"Claim today's harvest: <b>🪙 "+dailyReward(S.dailyStreak+1)+"</b>"}</p>
+ ${claimed?"":`<button class="big" id="claimBtn">Claim 🪙 ${dailyReward(S.dailyStreak+1)}</button>`}
+ <button class="big alt" onclick="hideModal()">Close</button>`);
+ const cb=$("claimBtn");if(cb)cb.onclick=()=>{const yest=new Date(Date.now()-864e5).toDateString();
+  S.dailyStreak=(S.lastDaily===yest)?S.dailyStreak+1:1;S.lastDaily=today;
+  S.coins+=dailyReward(S.dailyStreak);sfx("coin");save();render();hideModal();toast("🧺 Daily harvest claimed!");};}
+function openHelp(){showModal(`<h2>❓ How to Play</h2>
+ <p style="text-align:left">🌰 Tap a generator to grow items onto the board.<br>
+ 👆 Tap two identical items to merge them into the next tier.<br>
+ 🌱 Seed→Sprout→Wheat→Corn→Pumpkin→Sunflower→Golden Harvest<br>
+ 🥚 Egg→Chick→Hen→Rooster→Turkey→Pig→Golden Goose<br>
+ 🌸 Orchard unlocks at Farm Lv 3.<br>
+ 🧑‍🌾 Tap a ready (green) order to deliver and earn coins + stars.<br>
+ 🍂 Seasons change as you level up — favored orders pay +25%.<br>
+ 🏡 Buildings earn coins even while you're away.<br>
+ ↩ Undo is always free. No lives, no timers!</p>
+ <button class="big" onclick="hideModal()">Got it!</button>`);}
+function init(){
+ CG.init();S=Object.assign(defaultState(),CG.load()||{});
+ if(!S.seeded){S.board[7]={c:0,t:0};S.board[8]={c:0,t:0};S.board[13]={c:1,t:0};S.board[14]={c:1,t:0};S.seeded=true;}
+ ensureOrders();
+ $("titleMeta").textContent=S.owned.length?`Your farm: ${S.owned.map(i=>BUILDINGS[i][1]).join(" ")} · ⭐ ${S.stars}`:"";
+ render();
+ $("playBtn").onclick=()=>{ac();$("title").classList.add("hidden");playing=true;CG.gameplayStart();startMusic();
+  const earn=offlineEarnings(incomePerSec(S.owned),Date.now()-(S.lastSeen||Date.now()));
+  if(earn>=20){showModal(`<h2>🌅 Welcome back, farmer!</h2><div style="font-size:56px">🏠🐔</div>
+   <p>Your barn earned <b>🪙 ${fmt(earn)}</b> while you were away.</p>
+   <button class="big" id="offBtn">Collect 🪙 ${fmt(earn)}</button>
+   <button class="big alt" id="off2Btn">📺 Watch ad · Collect ×2</button>`);
+   $("offBtn").onclick=()=>{S.coins+=earn;sfx("coin");save();render();hideModal();};
+   $("off2Btn").onclick=()=>CG.rewarded(ok=>{S.coins+=earn*(ok?2:1);sfx("coin");save();render();hideModal();toast(ok?"×2 collected! 🎉":"Collected 🪙 "+fmt(earn));});}
+  save();};
+ $("undoBtn").onclick=()=>{if(!undoSnap){toast("Nothing to undo");return;}
+  const u=JSON.parse(undoSnap);S.board=u.board;S.coins=u.coins;S.stars=u.stars;S.orders=u.orders;S.ordersDone=u.ordersDone;undoSnap=null;sel=-1;save();render();toast("↩ Undone — free, always!");};
+ $("sellBtn").onclick=()=>{if(sel<0||!S.board[sel]){toast("Tap an item first, then Sell 💰");return;}
+  snapshot();const x=S.board[sel];S.coins+=sellValue(x.c,x.t);S.board[sel]=null;sel=-1;sfx("coin");save();render();};
+ $("shopBtn").onclick=openShop;$("dailyBtn").onclick=openDaily;$("helpBtn").onclick=openHelp;
+ $("musicBtn").onclick=()=>{S.music=!S.music;save();render();startMusic();};
+ $("sfxBtn").onclick=()=>{S.sfx=!S.sfx;save();render();};
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){save();CG.gameplayStop();}else if(playing)CG.gameplayStart();});
+ addEventListener("resize",drawBG);
+ setInterval(()=>{if(playing){refill();const per=incomePerSec(S.owned);if(per>0){S.coins+=per;render();}else render();}},1000);
+}
+if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
+</script></body></html>

@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Color Flood: Graffiti Walls</title>
+<!-- CRAZYGAMES SDK v3 : isolated, swappable block. Remove/replace this one
+     script tag (and the CG object below) to port to another portal. -->
+<!-- own-site build: CrazyGames SDK removed, hooks no-op -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#14101c;
+    font-family:"Arial Black","Trebuchet MS",system-ui,sans-serif;
+    user-select:none; -webkit-user-select:none; color:#fff; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
+  #ui { position:fixed; top:0; bottom:0; z-index:10; pointer-events:none; }
+  .hidden { display:none !important; }
+
+  /* ---------- HUD (one row, fits 360px) ---------- */
+  #hud { position:absolute; top:0; left:0; right:0; height:52px;
+    display:flex; align-items:center; gap:5px; padding:6px 8px; }
+  .pill { background:rgba(10,8,18,.78); border:2px solid #fff; border-radius:8px;
+    padding:4px 9px; font-size:13px; font-weight:900; letter-spacing:.4px;
+    box-shadow:3px 3px 0 #000; white-space:nowrap; transform:rotate(-1deg); }
+  .pill b { color:#ffe93d; }
+  #hud .spacer { flex:1; }
+  .iconbtn { pointer-events:auto; width:40px; height:40px; flex:none; cursor:pointer;
+    background:#ff2e88; color:#fff; border:2px solid #fff; border-radius:8px;
+    font-size:17px; font-weight:900; box-shadow:3px 3px 0 #000; }
+  .iconbtn:active { transform:translate(2px,2px); box-shadow:1px 1px 0 #000; }
+  .iconbtn.off { background:#3a3450; color:#9a92b8; }
+
+  /* ---------- spray-can palette ---------- */
+  #palette { position:absolute; left:0; right:0; bottom:0; padding:8px 8px 12px;
+    display:flex; flex-direction:column; align-items:center; gap:7px; }
+  #tools { display:flex; gap:7px; pointer-events:auto; }
+  .toolbtn { cursor:pointer; background:#1d1830; color:#fff; border:2px solid #fff;
+    border-radius:8px; padding:7px 13px; font:inherit; font-size:13px; font-weight:900;
+    box-shadow:3px 3px 0 #000; }
+  .toolbtn:active { transform:translate(2px,2px); box-shadow:1px 1px 0 #000; }
+  .toolbtn:disabled { opacity:.38; }
+  #cans { display:flex; gap:8px; pointer-events:auto; }
+  .can { width:52px; height:62px; cursor:pointer; border:3px solid #fff; border-radius:10px 10px 7px 7px;
+    position:relative; box-shadow:4px 4px 0 #000; font:inherit; color:#fff;
+    font-size:19px; font-weight:900; text-shadow:2px 2px 0 rgba(0,0,0,.55);
+    display:flex; align-items:flex-end; justify-content:center; padding-bottom:7px; }
+  .can::before { content:""; position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+    width:20px; height:9px; background:#cfd2dc; border:2px solid #fff; border-bottom:none;
+    border-radius:4px 4px 0 0; }
+  .can:active { transform:translate(2px,3px) rotate(-2deg); box-shadow:1px 1px 0 #000; }
+  .can.current { outline:3px dashed #ffe93d; outline-offset:3px; }
+  .can.hinted { animation:hintPulse .45s ease-in-out 4 alternate; }
+  @keyframes hintPulse { from { transform:scale(1); } to { transform:scale(1.22) rotate(-4deg); } }
+  @media (max-width:430px) {
+    .can { width:44px; height:55px; font-size:16px; }
+    .pill { font-size:11.5px; padding:4px 6px; }
+    .iconbtn { width:36px; height:36px; font-size:15px; }
+    .toolbtn { padding:6px 9px; font-size:12px; }
+  }
+
+  /* ---------- overlays ---------- */
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:13px; padding:18px;
+    background:rgba(12,9,22,.72); pointer-events:auto; text-align:center; overflow-y:auto; }
+  .tag { font-size:clamp(34px,9vw,64px); font-weight:900; line-height:.98; letter-spacing:1px;
+    color:#ffe93d; -webkit-text-stroke:2px #000;
+    text-shadow:4px 4px 0 #ff2e88, 8px 8px 0 #000; transform:rotate(-2.5deg); }
+  .tag .alt { color:#22d3ee; text-shadow:4px 4px 0 #7c3aed, 8px 8px 0 #000; }
+  .sub { font-size:15px; font-weight:700; color:#e8e4ff; max-width:430px; line-height:1.45;
+    font-family:"Trebuchet MS",system-ui,sans-serif; }
+  .bigbtn { cursor:pointer; background:#ff2e88; color:#fff; border:3px solid #fff;
+    border-radius:12px; padding:13px 34px; font:inherit; font-size:20px; font-weight:900;
+    letter-spacing:1px; box-shadow:5px 5px 0 #000; transform:rotate(-1deg); }
+  .bigbtn:active { transform:translate(3px,3px); box-shadow:2px 2px 0 #000; }
+  .bigbtn.alt { background:#22d3ee; color:#0b1020; }
+  .bigbtn.gold { background:#ffe93d; color:#1a1400; }
+  .rowbtns { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .stars { font-size:44px; letter-spacing:6px; color:#ffe93d; text-shadow:3px 3px 0 #000; }
+  .stars .dim { color:#4a4468; }
+  #muralGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; max-width:440px; width:100%; }
+  .mural { border:3px solid #fff; border-radius:10px; padding:10px 4px; cursor:pointer;
+    box-shadow:4px 4px 0 #000; font-size:12px; font-weight:900; line-height:1.25; }
+  .mural .art { font-size:30px; display:block; margin-bottom:3px; }
+  .mural.locked { filter:grayscale(.85) brightness(.55); }
+  .mural.owned { outline:3px solid #ffe93d; }
+  .toast { position:absolute; left:50%; bottom:150px; transform:translateX(-50%) rotate(-1.5deg);
+    background:#ffe93d; color:#1a1400; border:3px solid #000; border-radius:9px;
+    padding:8px 16px; font-size:15px; font-weight:900; box-shadow:4px 4px 0 #000;
+    pointer-events:none; white-space:nowrap; z-index:30; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div id="hud" class="hidden">
+    <div class="pill" id="hudLevel">LV 1</div>
+    <div class="pill" id="hudMoves">MOVES <b>0/0</b></div>
+    <div class="pill" id="hudCans">🥫 <b>0</b></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="btnMusic" title="Music">♫</button>
+    <button class="iconbtn" id="btnSound" title="Sound">♪</button>
+    <button class="iconbtn" id="btnPause" title="Pause">❚❚</button>
+  </div>
+
+  <div id="palette" class="hidden">
+    <div id="tools">
+      <button class="toolbtn" id="btnUndo">↩ UNDO</button>
+      <button class="toolbtn" id="btnHint">💡 HINT</button>
+      <button class="toolbtn" id="btnRestart">↻ RESTART</button>
+    </div>
+    <div id="cans"></div>
+  </div>
+
+  <div class="overlay" id="menu">
+    <div class="tag">COLOR<br><span class="alt">FLOOD</span></div>
+    <div class="sub">🎨 Graffiti Walls — pick a spray color and flood the wall from the
+      top-left corner. Paint the whole wall before your moves run out.
+      No lives, free undo, free hints.</div>
+    <button class="bigbtn" id="btnPlay">▶ PLAY</button>
+    <div class="rowbtns">
+      <button class="bigbtn alt" id="btnDaily">📅 DAILY</button>
+      <button class="bigbtn gold" id="btnMurals">🖼 MURALS</button>
+    </div>
+    <div class="sub" id="menuInfo"></div>
+  </div>
+
+  <div class="overlay hidden" id="winOverlay">
+    <div class="tag" style="font-size:clamp(30px,8vw,52px)">WALL<br><span class="alt">DONE!</span></div>
+    <div class="stars" id="winStars">★★★</div>
+    <div class="sub" id="winInfo"></div>
+    <button class="bigbtn" id="btnNext">NEXT WALL ▶</button>
+    <div class="rowbtns">
+      <button class="bigbtn alt" id="btnWinMenu">MENU</button>
+      <button class="bigbtn gold" id="btnWinCans">🥫 +30 CANS</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="outOverlay">
+    <div class="tag" style="font-size:clamp(28px,7.5vw,48px)">OUT OF<br><span class="alt">MOVES!</span></div>
+    <div class="sub" id="outInfo">So close! Grab extra moves and finish the piece.</div>
+    <button class="bigbtn gold" id="btnExtraMoves">🥫 +5 MOVES</button>
+    <div class="rowbtns">
+      <button class="bigbtn alt" id="btnOutUndo">↩ UNDO</button>
+      <button class="bigbtn" id="btnOutRestart">↻ RESTART</button>
+      <button class="bigbtn alt" id="btnOutMenu">MENU</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="muralOverlay">
+    <div class="tag" style="font-size:clamp(28px,7.5vw,48px)">MY <span class="alt">MURALS</span></div>
+    <div class="sub" id="muralInfo"></div>
+    <div id="muralGrid"></div>
+    <button class="bigbtn" id="btnMuralBack">◀ BACK</button>
+  </div>
+
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="tag" style="font-size:clamp(28px,7.5vw,48px)">PAUSED</div>
+    <button class="bigbtn" id="btnResume">▶ RESUME</button>
+    <div class="rowbtns">
+      <button class="bigbtn alt" id="btnPauseRestart">↻ RESTART</button>
+      <button class="bigbtn alt" id="btnPauseMenu">MENU</button>
+    </div>
+    <div class="sub">Pick a color (or tap any tile) to flood from the top-left.
+      Keys 1–7 spray, Ctrl+Z undo, H hint, Esc pause.</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= PURE LOGIC (testable, no DOM) ================= */
+const CFLogic = (() => {
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // level ramp: size 8->16, colors 4->7
+  function levelSpec(level) {
+    const size = Math.min(16, 8 + Math.floor((level - 1) / 3));
+    const colors = Math.min(7, 4 + Math.floor((level - 1) / 6));
+    return { size, colors };
+  }
+  function genBoard(size, colors, rng) {
+    const b = new Array(size * size);
+    for (let i = 0; i < b.length; i++) b[i] = Math.floor(rng() * colors);
+    return b;
+  }
+  // region = boolean array flooded from (0,0) through its current color
+  function initialRegion(board, size) {
+    const region = new Array(size * size).fill(false);
+    const c = board[0], stack = [0];
+    region[0] = true;
+    while (stack.length) {
+      const i = stack.pop(), x = i % size, y = (i / size) | 0;
+      const nb = [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1,
+                  y > 0 ? i - size : -1, y < size - 1 ? i + size : -1];
+      for (const j of nb) if (j >= 0 && !region[j] && board[j] === c) { region[j] = true; stack.push(j); }
+    }
+    return region;
+  }
+  // expand region through color c; returns {region, gained:[indices]}
+  function expand(board, size, region, c) {
+    const next = region.slice(), gained = [], stack = [];
+    for (let i = 0; i < next.length; i++) {
+      if (next[i] || board[i] !== c) continue;
+      const x = i % size, y = (i / size) | 0;
+      if ((x > 0 && region[i - 1]) || (x < size - 1 && region[i + 1]) ||
+          (y > 0 && region[i - size]) || (y < size - 1 && region[i + size])) {
+        next[i] = true; gained.push(i); stack.push(i);
+      }
+    }
+    while (stack.length) {
+      const i = stack.pop(), x = i % size, y = (i / size) | 0;
+      if (x > 0 && !next[i - 1] && board[i - 1] === c) { next[i - 1] = true; gained.push(i - 1); stack.push(i - 1); }
+      if (x < size - 1 && !next[i + 1] && board[i + 1] === c) { next[i + 1] = true; gained.push(i + 1); stack.push(i + 1); }
+      if (y > 0 && !next[i - size] && board[i - size] === c) { next[i - size] = true; gained.push(i - size); stack.push(i - size); }
+      if (y < size - 1 && !next[i + size] && board[i + size] === c) { next[i + size] = true; gained.push(i + size); stack.push(i + size); }
+    }
+    return { region: next, gained };
+  }
+  function regionCount(region) { let n = 0; for (const v of region) if (v) n++; return n; }
+  function frontierColors(board, size, region, colors) {
+    const seen = new Array(colors).fill(false);
+    for (let i = 0; i < region.length; i++) {
+      if (!region[i]) continue;
+      const x = i % size, y = (i / size) | 0;
+      const nb = [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1,
+                  y > 0 ? i - size : -1, y < size - 1 ? i + size : -1];
+      for (const j of nb) if (j >= 0 && !region[j]) seen[board[j]] = true;
+    }
+    const out = [];
+    for (let c = 0; c < colors; c++) if (seen[c]) out.push(c);
+    return out;
+  }
+  /* Beam-search solver: finds a full-flood color sequence from a state.
+     Its length is the level par (an upper bound on optimal), and the
+     sequence itself proves the board is solvable within par moves. */
+  function solve(board, size, colors, startRegion, startColor) {
+    const total = size * size;
+    let beam = [{ region: startRegion, color: startColor, path: [], count: regionCount(startRegion) }];
+    if (beam[0].count === total) return [];
+    const BEAM = 48;
+    for (let depth = 0; depth < 80; depth++) {
+      const cand = new Map();
+      for (const st of beam) {
+        for (const c of frontierColors(board, size, st.region, colors)) {
+          if (c === st.color) continue;
+          const { region, gained } = expand(board, size, st.region, c);
+          const count = st.count + gained.length;
+          const path = st.path.concat(c);
+          if (count === total) return path;
+          // dedupe by region signature (sampled) + color
+          let sig = c + ':';
+          for (let i = 0; i < total; i += 7) sig += region[i] ? '1' : '0';
+          sig += ':' + count;
+          const prev = cand.get(sig);
+          if (!prev || prev.count < count) cand.set(sig, { region, color: c, path, count });
+        }
+      }
+      if (!cand.size) return null;
+      beam = Array.from(cand.values())
+        .sort((a, b) => b.count - a.count).slice(0, BEAM);
+    }
+    return null;
+  }
+  // generous move limit: par + slack (never tight, no lives pressure)
+  function moveLimit(par, level) {
+    return par + Math.max(4, Math.round(par * 0.35)) + (level <= 3 ? 2 : 0);
+  }
+  function starsFor(moves, par, limit) {
+    if (moves <= par + 1) return 3;
+    if (moves <= par + Math.ceil((limit - par) / 2)) return 2;
+    return 1;
+  }
+  return { mulberry32, levelSpec, genBoard, initialRegion, expand,
+           regionCount, frontierColors, solve, moveLimit, starsFor };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = CFLogic;
+</script>
+<script>
+'use strict';
+/* ================= SAVE ================= */
+const SAVE_KEY = 'colorFloodSaveV1';
+function defaultSave() {
+  return { level: 1, cans: 0, stars: 0, murals: [], dailyDate: '', dailyStreak: 0,
+           muted: false, music: true, wins: 0 };
+}
+let save = defaultSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = Object.assign(defaultSave(), JSON.parse(raw));
+} catch (e) {}
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  try { if (CG.ready && CG.sdk.data) CG.sdk.data.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+}
+
+/* ================= CRAZYGAMES SDK (isolated, swappable; no-op locally) ================= */
+const CG = {
+  sdk: null, ready: false, playing: false,
+  async init() {
+    try {
+      const s = window.CrazyGames && window.CrazyGames.SDK;
+      if (!s) return;
+      await s.init();
+      if (s.environment === 'disabled') return;
+      this.sdk = s; this.ready = true;
+      try { s.game.loadingStart(); s.game.loadingStop(); } catch (e) {}
+      try { // adopt cloud save only if local save is brand new
+        if (s.data && save.level === 1 && save.cans === 0 && !save.murals.length) {
+          const raw = s.data.getItem(SAVE_KEY);
+          if (raw) { save = Object.assign(defaultSave(), JSON.parse(raw)); refreshMenu(); }
+        }
+      } catch (e) {}
+    } catch (e) { /* local play: SDK absent/disabled */ }
+  },
+  gameplayStart() { // only ever called when a wall is actually being played
+    if (this.ready && !this.playing) {
+      try { this.sdk.game.gameplayStart(); } catch (e) {}
+      this.playing = true;
+    }
+  },
+  gameplayStop() {
+    if (this.ready && this.playing) {
+      try { this.sdk.game.gameplayStop(); } catch (e) {}
+      this.playing = false;
+    }
+  },
+  midgame() { // natural break (Next Wall). No-op without SDK; SDK caps frequency.
+    if (!this.ready) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; Sound.setAdMute(false); resolve(); } };
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => Sound.setAdMute(true), adFinished: finish, adError: finish });
+      } catch (e) { finish(); }
+      setTimeout(finish, 40000);
+    });
+  },
+  rewarded() { // resolves true if reward earned; granted directly in local play
+    if (!this.ready) return Promise.resolve(true);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; Sound.setAdMute(false); resolve(ok); } };
+      try {
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => Sound.setAdMute(true),
+          adFinished: () => finish(true), adError: () => finish(false) });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 60000);
+    });
+  },
+};
+
+/* ================= SOUND: spray SFX + hip-hop beat (WebAudio, no assets) ================= */
+const Sound = {
+  ctx: null, master: null, adMuted: false,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); Music.maybeStart(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+    Music.maybeStart();
+  },
+  setAdMute(m) { this.adMuted = m; Music.refresh(); },
+  tone(freq, dur, type, vol, delay, slideTo) {
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+    g.gain.setValueAtTime(vol || 0.2, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  },
+  noise(dur, vol, delay, filterFreq, type) {
+    if (!this.ctx || save.muted || this.adMuted) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const len = Math.max(1, (this.ctx.sampleRate * dur) | 0);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type || 'bandpass'; f.frequency.value = filterFreq || 3000; f.Q.value = 0.8;
+    const g = this.ctx.createGain(); g.gain.value = vol || 0.15;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  spray(gained) { // aerosol hiss + pitch rises with flood size
+    this.noise(0.28, 0.16, 0, 5200, 'highpass');
+    const base = 300 + Math.min(600, gained * 9);
+    this.tone(base, 0.16, 'triangle', 0.14, 0.02, base * 1.6);
+  },
+  click() { this.tone(700, 0.06, 'square', 0.07); },
+  undo() { this.tone(520, 0.12, 'triangle', 0.12, 0, 260); },
+  hint() { this.tone(880, 0.1, 'sine', 0.14); this.tone(1320, 0.14, 'sine', 0.14, 0.09); },
+  win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.18, i * 0.1)); },
+  lose() { this.tone(330, 0.25, 'sawtooth', 0.08, 0, 196); },
+  coin() { this.tone(1568, 0.09, 'square', 0.08); this.tone(2093, 0.16, 'square', 0.08, 0.07); },
+};
+/* Hip-hop loop: 92 BPM boom-bap — kick/snare/hats + funky bass riff. */
+const Music = {
+  timer: null, step: 0, nextTime: 0,
+  BPM: 92,
+  bassLine: [55, 0, 55, 0, 65.4, 0, 55, 0, 49, 0, 49, 0, 73.4, 0, 82.4, 0], // A1 groove
+  maybeStart() {
+    if (!Sound.ctx || this.timer) return;
+    this.step = 0; this.nextTime = Sound.ctx.currentTime + 0.06;
+    this.timer = setInterval(() => this.schedule(), 40);
+  },
+  refresh() { /* gain checked per-note; nothing to do */ },
+  schedule() {
+    if (!Sound.ctx) return;
+    const spb = 60 / this.BPM / 2; // 8th notes
+    while (this.nextTime < Sound.ctx.currentTime + 0.14) {
+      if (save.music && !save.muted && !Sound.adMuted && !document.hidden)
+        this.playStep(this.step, this.nextTime - Sound.ctx.currentTime);
+      this.step = (this.step + 1) % 32;
+      this.nextTime += spb;
+    }
+  },
+  playStep(s, delay) {
+    const bar = s % 16;
+    if (bar === 0 || bar === 7 || bar === 10) // kick
+      Sound.tone(150, 0.16, 'sine', 0.5, delay, 42);
+    if (bar === 4 || bar === 12) // snare
+      Sound.noise(0.13, 0.22, delay, 1900, 'bandpass');
+    if (bar % 2 === 0) // hats
+      Sound.noise(0.04, bar % 4 === 2 ? 0.09 : 0.05, delay, 8000, 'highpass');
+    const bass = this.bassLine[bar];
+    if (bass) Sound.tone(bass * (s >= 16 ? 1.189 : 1), 0.24, 'triangle', 0.3, delay);
+    if (bar === 14) Sound.tone(880, 0.1, 'square', 0.045, delay, 660); // scratch chirp
+  },
+};
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Sound.ctx && Sound.ctx.state === 'suspended') Sound.ctx.resume();
+});
+</script>
+<script>
+'use strict';
+/* ================= GAME ================= */
+const PALETTE = [
+  { name: 'Hot Pink', hex: '#ff2e88', dark: '#c2145f', glyph: '★' },
+  { name: 'Cyan',     hex: '#22d3ee', dark: '#0e9db8', glyph: '●' },
+  { name: 'Acid',     hex: '#a3e635', dark: '#65a30d', glyph: '▲' },
+  { name: 'Gold',     hex: '#ffe93d', dark: '#d9b800', glyph: '◆' },
+  { name: 'Violet',   hex: '#8b5cf6', dark: '#6d28d9', glyph: '♥' },
+  { name: 'Orange',   hex: '#fb923c', dark: '#ea6a0a', glyph: '■' },
+  { name: 'Mint',     hex: '#2dd4bf', dark: '#0d9488', glyph: '✚' },
+];
+const MURALS = [
+  { name: 'First Tag', art: '✍️', cost: 0, bg: '#ff2e88' },
+  { name: 'Boombox', art: '📻', cost: 60, bg: '#22d3ee' },
+  { name: 'Wildstyle', art: '🔥', cost: 120, bg: '#fb923c' },
+  { name: 'B-Boy', art: '🕺', cost: 200, bg: '#a3e635' },
+  { name: 'DJ Cat', art: '🐱', cost: 300, bg: '#8b5cf6' },
+  { name: 'Skyline', art: '🌆', cost: 420, bg: '#f472b6' },
+  { name: 'Robot', art: '🤖', cost: 560, bg: '#38bdf8' },
+  { name: 'Dragon', art: '🐉', cost: 720, bg: '#4ade80' },
+  { name: 'Astronaut', art: '🚀', cost: 900, bg: '#818cf8' },
+  { name: 'King Crown', art: '👑', cost: 1100, bg: '#facc15' },
+  { name: 'Phoenix', art: '🦅', cost: 1350, bg: '#f87171' },
+  { name: 'Hall of Fame', art: '🏆', cost: 1650, bg: '#2dd4bf' },
+];
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let VW = 0, VH = 0, DPR = 1, offsetX = 0; // crop-safe effective viewport
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const iw = window.innerWidth, ih = window.innerHeight;
+  canvas.width = iw * DPR; canvas.height = ih * DPR;
+  canvas.style.width = iw + 'px'; canvas.style.height = ih + 'px';
+  // Bolt lesson: a wide portal iframe on a phone is center-cropped, not
+  // scaled. Lay out within the device width, centered in the iframe.
+  let vw = iw;
+  try {
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
+        window.screen && window.screen.width > 0)
+      vw = Math.min(iw, window.screen.width);
+  } catch (e) {}
+  VW = vw; VH = ih; offsetX = (iw - vw) / 2;
+  const ui = $('ui');
+  ui.style.left = offsetX + 'px'; ui.style.width = vw + 'px';
+  layoutBoard();
+}
+window.addEventListener('resize', resize);
+
+const G = {
+  mode: 'menu', // menu | play | win | out | murals | pause
+  daily: false, level: 1, size: 8, colors: 4,
+  board: [], region: [], color: 0, moves: 0, limit: 0, par: 0,
+  history: [], anim: new Map(), particles: [], shake: 0,
+  bx: 0, by: 0, cell: 40, won: false, extraUsed: 0,
+};
+function layoutBoard() {
+  const top = 58, bottom = 148; // HUD + palette reserves
+  const availW = Math.min(VW - 20, 560), availH = VH - top - bottom;
+  const side = Math.max(180, Math.min(availW, availH));
+  G.cell = side / G.size;
+  G.bx = offsetX + (VW - side) / 2;
+  G.by = top + Math.max(0, (availH - side) / 2);
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  $('ui').appendChild(t);
+  setTimeout(() => t.remove(), 2100);
+}
+function show(id) { $(id).classList.remove('hidden'); }
+function hide(id) { $(id).classList.add('hidden'); }
+function refreshMenu() {
+  $('menuInfo').textContent =
+    `Wall ${save.level} · 🥫 ${save.cans} cans · ★ ${save.stars} · ` +
+    `🖼 ${save.murals.length}/${MURALS.length} murals` +
+    (save.dailyStreak ? ` · 📅 streak ${save.dailyStreak}` : '');
+  $('btnPlay').textContent = save.level > 1 ? `▶ WALL ${save.level}` : '▶ PLAY';
+}
+function toMenu() {
+  G.mode = 'menu'; CG.gameplayStop();
+  ['winOverlay', 'outOverlay', 'muralOverlay', 'pauseOverlay', 'hud', 'palette'].forEach(hide);
+  show('menu'); refreshMenu();
+}
+function buildPalette() {
+  const cans = $('cans'); cans.innerHTML = '';
+  for (let c = 0; c < G.colors; c++) {
+    const b = document.createElement('button');
+    b.className = 'can' + (c === G.color ? ' current' : '');
+    b.style.background = `linear-gradient(180deg, ${PALETTE[c].hex}, ${PALETTE[c].dark})`;
+    b.textContent = PALETTE[c].glyph;
+    b.title = PALETTE[c].name;
+    b.dataset.color = c;
+    b.addEventListener('click', () => { Sound.ensure(); spray(c); });
+    cans.appendChild(b);
+  }
+}
+function refreshHUD() {
+  $('hudLevel').textContent = G.daily ? '📅 DAILY' : 'WALL ' + G.level;
+  const left = G.limit - G.moves;
+  $('hudMoves').innerHTML = `MOVES <b>${G.moves}/${G.limit}</b>` +
+    (left <= 3 ? ' ⚠️' : '');
+  $('hudCans').innerHTML = `🥫 <b>${save.cans}</b>`;
+  $('btnUndo').disabled = !G.history.length;
+  document.querySelectorAll('.can').forEach(el =>
+    el.classList.toggle('current', +el.dataset.color === G.color));
+}
+function startLevel(level, daily) {
+  G.daily = !!daily; G.level = level; G.won = false; G.extraUsed = 0;
+  let seed;
+  if (daily) {
+    const d = new Date();
+    seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    G.size = 12; G.colors = 6;
+  } else {
+    const spec = CFLogic.levelSpec(level);
+    G.size = spec.size; G.colors = spec.colors;
+    seed = (level * 2654435761) >>> 0;
+  }
+  const rng = CFLogic.mulberry32(seed);
+  G.board = CFLogic.genBoard(G.size, G.colors, rng);
+  G.region = CFLogic.initialRegion(G.board, G.size);
+  G.color = G.board[0];
+  const solution = CFLogic.solve(G.board, G.size, G.colors, G.region, G.color);
+  G.par = solution ? solution.length : 20;
+  G.limit = CFLogic.moveLimit(G.par, daily ? 10 : level);
+  G.moves = 0; G.history = []; G.anim.clear(); G.particles = [];
+  G.mode = 'play';
+  ['menu', 'winOverlay', 'outOverlay', 'muralOverlay', 'pauseOverlay'].forEach(hide);
+  show('hud'); show('palette');
+  layoutBoard(); buildPalette(); refreshHUD();
+  CG.gameplayStart();
+}
+function spray(c) {
+  if (G.mode !== 'play' || G.won || c === G.color || c >= G.colors) return;
+  G.history.push({ region: G.region, color: G.color, moves: G.moves });
+  const { region, gained } = CFLogic.expand(G.board, G.size, G.region, c);
+  G.region = region; G.color = c; G.moves++;
+  const now = performance.now();
+  gained.forEach((i, k) => G.anim.set(i, now + Math.min(420, k * 6)));
+  splatter(gained, c);
+  Sound.spray(gained.length);
+  refreshHUD();
+  if (CFLogic.regionCount(G.region) === G.size * G.size) winWall();
+  else if (G.moves >= G.limit) outOfMoves();
+}
+function undo() {
+  if (!G.history.length || G.mode !== 'play') return;
+  const prev = G.history.pop();
+  G.region = prev.region; G.color = prev.color; G.moves = prev.moves;
+  G.anim.clear(); Sound.undo(); refreshHUD();
+}
+function hint() {
+  if (G.mode !== 'play' || G.won) return;
+  const solution = CFLogic.solve(G.board, G.size, G.colors, G.region, G.color);
+  if (!solution || !solution.length) { toast('Almost there — any color!'); return; }
+  const c = solution[0];
+  Sound.hint();
+  toast(`💡 Spray ${PALETTE[c].glyph} ${PALETTE[c].name} — ${solution.length} to go`);
+  document.querySelectorAll('.can').forEach(el => {
+    if (+el.dataset.color === c) {
+      el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted');
+    }
+  });
+}
+function winWall() {
+  G.won = true; G.mode = 'win'; CG.gameplayStop(); Sound.win();
+  const stars = CFLogic.starsFor(G.moves, G.par, G.limit);
+  const earned = 20 + stars * 10 + (G.daily ? 30 : 0);
+  save.cans += earned; save.stars += stars; save.wins++;
+  if (G.daily) {
+    const today = new Date().toDateString();
+    if (save.dailyDate !== today) {
+      const y = new Date(Date.now() - 864e5).toDateString();
+      save.dailyStreak = save.dailyDate === y ? save.dailyStreak + 1 : 1;
+      save.dailyDate = today;
+    }
+  } else if (G.level >= save.level) save.level = G.level + 1;
+  persist();
+  confetti();
+  $('winStars').innerHTML = '★'.repeat(stars) +
+    '<span class="dim">' + '★'.repeat(3 - stars) + '</span>';
+  $('winInfo').textContent =
+    `${G.moves} moves (par ${G.par}) · +${earned} 🥫 cans` +
+    (G.daily ? ` · streak ${save.dailyStreak} 📅` : '');
+  $('btnNext').textContent = G.daily ? '▶ NEXT WALL' : `WALL ${G.level + 1} ▶`;
+  setTimeout(() => { if (G.mode === 'win') show('winOverlay'); }, 650);
+  refreshHUD();
+}
+function outOfMoves() {
+  G.mode = 'out'; CG.gameplayStop(); Sound.lose(); G.shake = 8;
+  const pct = Math.round(100 * CFLogic.regionCount(G.region) / (G.size * G.size));
+  $('outInfo').textContent = `You painted ${pct}% of the wall! Grab +5 moves and finish the piece — or undo, it's free.`;
+  setTimeout(() => { if (G.mode === 'out') show('outOverlay'); }, 450);
+}
+function splatter(gained, c) {
+  for (let k = 0; k < Math.min(26, 6 + gained.length); k++) {
+    const i = gained[(Math.random() * gained.length) | 0] || 0;
+    G.particles.push({
+      x: G.bx + (i % G.size + Math.random()) * G.cell,
+      y: G.by + (((i / G.size) | 0) + Math.random()) * G.cell,
+      vx: (Math.random() - 0.5) * 3.4, vy: -Math.random() * 3 - 0.5,
+      r: 2 + Math.random() * 4.5, life: 1, color: PALETTE[c].hex,
+    });
+  }
+}
+function confetti() {
+  for (let k = 0; k < 130; k++) {
+    G.particles.push({
+      x: offsetX + Math.random() * VW, y: -10 - Math.random() * VH * 0.3,
+      vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3.4,
+      r: 2.5 + Math.random() * 4, life: 1.6,
+      color: PALETTE[(Math.random() * PALETTE.length) | 0].hex,
+    });
+  }
+}
+
+/* ================= RENDER: brick wall + spray tiles ================= */
+let brickSeed = [];
+for (let i = 0; i < 90; i++) brickSeed.push(Math.random());
+function drawWall(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const iw = window.innerWidth;
+  const grad = ctx.createLinearGradient(0, 0, 0, VH);
+  grad.addColorStop(0, '#241b38'); grad.addColorStop(1, '#120d20');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, iw, VH);
+  // bricks
+  const bh = 34, bw = 92;
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2;
+  for (let row = 0, y = 0; y < VH; y += bh, row++) {
+    const off = (row % 2) * bw / 2;
+    for (let x = -bw + off; x < iw; x += bw) {
+      const s = brickSeed[(row * 7 + ((x / bw) | 0) + 90) % 90];
+      ctx.fillStyle = `rgba(${58 + s * 26 | 0},${42 + s * 18 | 0},${78 + s * 30 | 0},.55)`;
+      ctx.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+    }
+  }
+  // background tags
+  ctx.save();
+  ctx.globalAlpha = 0.16; ctx.fillStyle = '#ff2e88';
+  ctx.font = '900 64px "Arial Black",sans-serif';
+  ctx.translate(offsetX + VW * 0.78, VH * 0.2); ctx.rotate(-0.14);
+  ctx.fillText('FLOOD!', 0, 0); ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.13; ctx.fillStyle = '#22d3ee';
+  ctx.font = '900 44px "Arial Black",sans-serif';
+  ctx.translate(offsetX + VW * 0.06, VH * 0.86); ctx.rotate(0.1);
+  ctx.fillText('★ CF ★', 0, 0); ctx.restore();
+  if (G.mode === 'menu' || G.mode === 'murals') { drawMenuArt(now); return; }
+  drawBoard(now);
+}
+function drawMenuArt(now) {
+  // owned murals line the wall behind the menu
+  const owned = MURALS.filter((m, i) => save.murals.includes(i));
+  owned.slice(0, 6).forEach((m, i) => {
+    const x = offsetX + VW * (0.12 + i * 0.15), y = VH * 0.9 + Math.sin(now / 600 + i) * 4;
+    ctx.font = '34px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(m.art, x, y);
+  });
+  ctx.textAlign = 'left';
+}
+function drawBoard(now) {
+  const { size, cell } = G;
+  let sx = 0, sy = 0;
+  if (G.shake > 0) { sx = (Math.random() - 0.5) * G.shake; sy = (Math.random() - 0.5) * G.shake; G.shake *= 0.85; if (G.shake < 0.4) G.shake = 0; }
+  const bx = G.bx + sx, by = G.by + sy, side = cell * size;
+  // frame: taped poster look
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#0d0a18';
+  ctx.fillRect(bx - 7, by - 7, side + 14, side + 14);
+  ctx.restore();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.strokeRect(bx - 7, by - 7, side + 14, side + 14);
+  for (let i = 0; i < size * size; i++) {
+    const x = bx + (i % size) * cell, y = by + ((i / size) | 0) * cell;
+    const inRegion = G.region[i];
+    const c = inRegion ? G.color : G.board[i];
+    let scale = 1;
+    const t0 = G.anim.get(i);
+    if (t0 !== undefined) {
+      const t = (now - t0) / 260;
+      if (t >= 1) G.anim.delete(i);
+      else if (t > 0) scale = 0.55 + 0.45 * (1 - Math.pow(1 - t, 3)) + Math.sin(t * Math.PI) * 0.13;
+    }
+    const pad = cell * 0.045, w = (cell - pad * 2) * scale, o = (cell - w) / 2;
+    const g = ctx.createLinearGradient(x, y, x, y + cell);
+    g.addColorStop(0, PALETTE[c].hex); g.addColorStop(1, PALETTE[c].dark);
+    ctx.fillStyle = g;
+    roundRect(x + o, y + o, w, w, Math.min(7, cell * 0.16)); ctx.fill();
+    if (inRegion) { // wet paint sheen + drip on region edge
+      ctx.fillStyle = 'rgba(255,255,255,.20)';
+      roundRect(x + o, y + o, w, w * 0.34, Math.min(7, cell * 0.16)); ctx.fill();
+    }
+    if (cell >= 21) {
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      ctx.font = `900 ${Math.min(15, cell * 0.42)}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(PALETTE[c].glyph, x + cell / 2, y + cell / 2 + 1);
+    }
+  }
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  // source marker
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx + cell * 0.5, by + cell * 0.5, Math.max(4, cell * 0.13), 0, 7);
+  ctx.fill(); ctx.stroke();
+  // particles
+  G.particles = G.particles.filter(p => p.life > 0);
+  for (const p of G.particles) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.016;
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function frame(now) { drawWall(now || performance.now()); requestAnimationFrame(frame); }
+
+/* ================= INPUT + FLOW ================= */
+canvas.addEventListener('pointerdown', e => {
+  Sound.ensure();
+  if (G.mode !== 'play') return;
+  const x = Math.floor((e.clientX - G.bx) / G.cell);
+  const y = Math.floor((e.clientY - G.by) / G.cell);
+  if (x < 0 || y < 0 || x >= G.size || y >= G.size) return;
+  const i = y * G.size + x;
+  spray(G.region[i] ? G.color : G.board[i]); // tap a tile = spray its color
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (G.mode === 'play') pauseGame();
+    else if (G.mode === 'pause') resumeGame();
+    return;
+  }
+  if (G.mode !== 'play') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key.toLowerCase() === 'h') hint();
+  else if (/^[1-7]$/.test(e.key)) { Sound.ensure(); spray(+e.key - 1); }
+});
+function pauseGame() {
+  if (G.mode !== 'play') return;
+  G.mode = 'pause'; CG.gameplayStop(); show('pauseOverlay');
+}
+function resumeGame() {
+  if (G.mode !== 'pause') return;
+  G.mode = 'play'; hide('pauseOverlay'); CG.gameplayStart();
+}
+function refreshToggles() {
+  $('btnMusic').classList.toggle('off', !save.music);
+  $('btnSound').classList.toggle('off', save.muted);
+}
+$('btnPlay').addEventListener('click', () => { Sound.ensure(); Sound.click(); startLevel(save.level, false); });
+$('btnDaily').addEventListener('click', () => { Sound.ensure(); Sound.click(); startLevel(0, true); });
+$('btnMurals').addEventListener('click', () => { Sound.ensure(); Sound.click(); openMurals(); });
+$('btnMuralBack').addEventListener('click', () => { Sound.click(); toMenu(); });
+$('btnNext').addEventListener('click', async () => {
+  Sound.click(); hide('winOverlay');
+  await CG.midgame(); // midgame ad at the natural break
+  startLevel(G.daily ? save.level : G.level + 1, false);
+});
+$('btnWinMenu').addEventListener('click', () => { Sound.click(); toMenu(); });
+$('btnWinCans').addEventListener('click', async e => {
+  const ok = await CG.rewarded(); // rewarded +cans
+  if (ok) { save.cans += 30; persist(); Sound.coin(); toast('🥫 +30 cans!'); refreshHUD(); e.target.disabled = true; }
+});
+$('btnExtraMoves').addEventListener('click', async () => {
+  const ok = await CG.rewarded(); // rewarded extra moves
+  if (ok) {
+    G.limit += 5; G.extraUsed++; G.mode = 'play';
+    hide('outOverlay'); CG.gameplayStart(); refreshHUD();
+    toast('🥫 +5 moves — finish it!');
+  } else toast('Ad not available — undo is free!');
+});
+$('btnOutUndo').addEventListener('click', () => { hide('outOverlay'); G.mode = 'play'; CG.gameplayStart(); undo(); });
+$('btnOutRestart').addEventListener('click', () => { Sound.click(); startLevel(G.level, G.daily); });
+$('btnOutMenu').addEventListener('click', () => { Sound.click(); toMenu(); });
+$('btnUndo').addEventListener('click', () => { Sound.ensure(); undo(); });
+$('btnHint').addEventListener('click', () => { Sound.ensure(); hint(); });
+$('btnRestart').addEventListener('click', () => { Sound.ensure(); Sound.click(); startLevel(G.level, G.daily); });
+$('btnPause').addEventListener('click', () => { Sound.ensure(); pauseGame(); });
+$('btnResume').addEventListener('click', () => { Sound.click(); resumeGame(); });
+$('btnPauseRestart').addEventListener('click', () => { Sound.click(); startLevel(G.level, G.daily); });
+$('btnPauseMenu').addEventListener('click', () => { Sound.click(); toMenu(); });
+$('btnMusic').addEventListener('click', () => {
+  Sound.ensure(); save.music = !save.music; persist(); refreshToggles();
+});
+$('btnSound').addEventListener('click', () => {
+  Sound.ensure(); save.muted = !save.muted; persist(); refreshToggles();
+});
+function openMurals() {
+  G.mode = 'murals'; CG.gameplayStop();
+  ['menu', 'hud', 'palette'].forEach(hide); show('muralOverlay');
+  $('muralInfo').textContent = `🥫 ${save.cans} cans — win walls to earn cans, unlock the whole gallery!`;
+  const grid = $('muralGrid'); grid.innerHTML = '';
+  MURALS.forEach((m, i) => {
+    const owned = save.murals.includes(i);
+    const d = document.createElement('div');
+    d.className = 'mural' + (owned ? ' owned' : ' locked');
+    d.style.background = m.bg;
+    d.innerHTML = `<span class="art">${m.art}</span>${m.name}<br>${owned ? '✓ YOURS' : '🥫 ' + m.cost}`;
+    d.addEventListener('click', () => {
+      if (owned) return;
+      if (save.cans >= m.cost) {
+        save.cans -= m.cost; save.murals.push(i); persist();
+        Sound.coin(); toast(`🖼 ${m.name} unlocked!`); openMurals();
+      } else { Sound.lose(); toast(`Need ${m.cost - save.cans} more 🥫`); }
+    });
+    grid.appendChild(d);
+  });
+}
+
+/* ================= BOOT ================= */
+resize();
+refreshMenu();
+refreshToggles();
+requestAnimationFrame(frame);
+CG.init();
+</script>
+</body>
+</html>
